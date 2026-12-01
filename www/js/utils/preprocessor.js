@@ -214,6 +214,96 @@ class Preprocessor {
     return { data: rotated, width, height };
   }
 
+  _gray(imageData) {
+    const d = imageData.data, w = imageData.width, h = imageData.height;
+    const g = new Uint8ClampedArray(w * h);
+    for (let i = 0, j = 0; i < d.length; i += 4, j++) {
+      g[j] = 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2];
+    }
+    return { data: g, width: w, height: h };
+  }
+
+  _grayToRGBA(gray) {
+    const n = gray.width * gray.height;
+    const rgba = new Uint8ClampedArray(n * 4);
+    for (let i = 0; i < n; i++) {
+      const v = gray.data[i];
+      rgba[i*4] = v; rgba[i*4+1] = v; rgba[i*4+2] = v; rgba[i*4+3] = 255;
+    }
+    return new ImageData(rgba, gray.width, gray.height);
+  }
+
+  applyLineProfile(imageData, profileName) {
+    const t0 = Date.now();
+    let out = imageData, desc = "";
+
+    if (profileName === "SAUVOLA") {
+      desc = "Sauvola local (k=0.5, win=15) + deskew";
+      const g = this._gray(imageData);
+      let bin = this.sauvolaThresholdOptimized(g, 15, 0.5);
+      if (this.needsInversion(bin)) bin = this.invert(bin);
+      const ang = this.detectSkew(bin);
+      if (Math.abs(ang) > 0.3) bin = this.deskew(bin, ang);
+      const n = bin.width * bin.height;
+      const rgba = new Uint8ClampedArray(n * 4);
+      for (let i = 0; i < n; i++) {
+        const v = bin.data[i] === 1 ? 0 : 255;
+        rgba[i*4] = v; rgba[i*4+1] = v; rgba[i*4+2] = v; rgba[i*4+3] = 255;
+      }
+      out = new ImageData(rgba, bin.width, bin.height);
+
+    } else if (profileName === "MORFOLOGICO") {
+      desc = "Cierre morfologico 3x3 en grises (une lineas cortadas)";
+      const g = this._gray(imageData);
+      const w = g.width, h = g.height;
+      const dil = new Uint8ClampedArray(w * h);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          let mn = 255;
+          for (let dy = -1; dy <= 1; dy++) {
+            const yy = y + dy; if (yy < 0 || yy >= h) continue;
+            for (let dx = -1; dx <= 1; dx++) {
+              const xx = x + dx; if (xx < 0 || xx >= w) continue;
+              const v = g.data[yy*w + xx]; if (v < mn) mn = v;
+            }
+          }
+          dil[y*w + x] = mn;
+        }
+      }
+      const ero = new Uint8ClampedArray(w * h);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          let mx = 0;
+          for (let dy = -1; dy <= 1; dy++) {
+            const yy = y + dy; if (yy < 0 || yy >= h) continue;
+            for (let dx = -1; dx <= 1; dx++) {
+              const xx = x + dx; if (xx < 0 || xx >= w) continue;
+              const v = dil[yy*w + xx]; if (v > mx) mx = v;
+            }
+          }
+          ero[y*w + x] = mx;
+        }
+      }
+      out = this._grayToRGBA({ data: ero, width: w, height: h });
+
+    } else if (profileName === "AGRESIVO") {
+      desc = "Contraste 1.5x + brillo +15 (lineas debiles)";
+      const d = new Uint8ClampedArray(imageData.data);
+      for (let i = 0; i < d.length; i += 4) {
+        for (let c = 0; c < 3; c++) {
+          let v = (d[i+c] + 15 - 128) * 1.5 + 128;
+          d[i+c] = v < 0 ? 0 : (v > 255 ? 255 : v);
+        }
+      }
+      out = new ImageData(d, imageData.width, imageData.height);
+
+    } else {
+      desc = "Nativo (imagen tal cual, Bradley interno del algoritmo)";
+    }
+
+    return { imageData: out, profile: profileName, desc: desc, time: Date.now() - t0 };
+  }
+
   getMetrics() { return this.lastMetrics; }
 }
 const preprocessor = new Preprocessor();
