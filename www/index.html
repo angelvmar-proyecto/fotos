@@ -127,7 +127,7 @@ var LearningSystem={
   }
 };
 function resetLearning(){localStorage.removeItem(LearningSystem.key);logger.info('Aprendizaje borrado');alert('Aprendizaje borrado');}
-var canvasManager,runner,selector,smartAnalyzer,currentImageData=null;
+var canvasManager,runner,selector,smartAnalyzer,currentImageData=null,currentImageName="";
 var isRunning=false,cancelRequested=false,algorithmResults=[],algorithmInstances={},currentImageProfile=null;
 function initApp(){
   logger.info('Iniciando aplicacion...');
@@ -144,7 +144,7 @@ function initApp(){
   }catch(e){alert('ERROR al inicializar: '+e.message);logger.error('Error: '+e.message);}
 }
 function handleImageLoad(ev){
-  var file=ev.target.files[0];if(!file)return;
+  var file=ev.target.files[0];if(!file)return; currentImageName=file.name;
   logger.info('Cargando: '+file.name);
   var reader=new FileReader();
   reader.onload=function(e){
