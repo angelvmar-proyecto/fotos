@@ -8,6 +8,54 @@ class AlgorithmRunner {
     logger.info("Registrado: " + algorithm.name);
   }
 
+  _logCoordinates(result) {
+    try {
+      if (!result || !result.lines || result.lines.length === 0) return;
+      
+      var horizontal = [];
+      var vertical = [];
+      
+      for (var i = 0; i < result.lines.length; i++) {
+        var line = result.lines[i];
+        var angle = ((line.angle % 180) + 180) % 180;
+        
+        if (angle <= 10 || angle >= 170) {
+          // Horizontal
+          var y = Math.round((line.y1 + line.y2) / 2);
+          horizontal.push(y);
+        } else if (Math.abs(angle - 90) <= 10) {
+          // Vertical
+          var x = Math.round((line.x1 + line.x2) / 2);
+          vertical.push(x);
+        }
+      }
+      
+      // Eliminar duplicados
+      var uniqueH = [];
+      var seenH = {};
+      for (var j = 0; j < horizontal.length; j++) {
+        var val = horizontal[j];
+        if (!seenH[val]) { seenH[val] = true; uniqueH.push(val); }
+      }
+      
+      var uniqueV = [];
+      var seenV = {};
+      for (var k = 0; k < vertical.length; k++) {
+        var val = vertical[k];
+        if (!seenV[val]) { seenV[val] = true; uniqueV.push(val); }
+      }
+      
+      uniqueH.sort(function(a, b) { return a - b; });
+      uniqueV.sort(function(a, b) { return a - b; });
+      
+      logger.info('  [COORDS] ' + result.algorithm + ':');
+      logger.info('    H (' + uniqueH.length + '): [' + uniqueH.join(', ') + ']');
+      logger.info('    V (' + uniqueV.length + '): [' + uniqueV.join(', ') + ']');
+    } catch (e) {
+      try { logger.error('  [COORDS] error: ' + e.message); } catch (e2) {}
+    }
+  }
+
   _validate(result) {
     try {
       var ls = window.learningSystem;
@@ -63,6 +111,7 @@ class AlgorithmRunner {
       algo.lastResult = result;
     }
 
+    this._logCoordinates(result);
     this._validate(result);
 
     return result;
