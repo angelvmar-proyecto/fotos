@@ -22,43 +22,59 @@ class LineValidator {
   }
 
   prepare(imageData) {
-    const w = imageData.width, h = imageData.height;
-    if (this.bin && this.w === w && this.h === h) return this;
-    const t0 = Date.now();
-    const d = imageData.data;
-
-    const bin = new Uint8Array(w * h);
-    const rowSum = new Int32Array(h), colSum = new Int32Array(w);
-    let gsum = 0;
-
-    // Umbral global simple: confiamos en que el preprocesador general ya hizo el trabajo pesado.
-    // Asumimos que las líneas son oscuras (< 128) y el fondo es claro.
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const idx = (y * w + x) * 4;
-        const v = 0.299 * d[idx] + 0.587 * d[idx+1] + 0.114 * d[idx+2];
-        gsum += v;
-        bin[y * w + x] = v < 128 ? 1 : 0;
-      }
+    if (!imageData || !imageData.data) {
+      logger.error('  prepare: imageData inválido');
+      return this;
     }
+    const w = imageData.width, h = imageData.height;
+    
+    // Forzar reinicialización si falta algo o las dimensiones cambiaron
+    if (!this.bin || this.w !== w || this.h !== h || !this.rowSum || !this.colSum) {
+      const t0 = Date.now();
+      const d = imageData.data;
 
-    this.inverted = (gsum / (w * h)) < 110;
+      const bin = new Uint8Array(w * h);
+      const rowSum = new Int32Array(h), colSum = new Int32Array(w);
+      let gsum = 0;
 
-    this.bin = bin; this.w = w; this.h = h;
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        if (bin[y * w + x] === 1) {
-          rowSum[y]++;
-          colSum[x]++;
+      // 1. Umbral global simple
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const idx = (y * w + x) * 4;
+          const v = 0.299 * d[idx] + 0.587 * d[idx+1] + 0.114 * d[idx+2];
+          gsum += v;
+          bin[y * w + x] = v < 128 ? 1 : 0;
         }
       }
-    }
 
-    logger.info('  Evidencia lista (Umbral global simple, preprocesamiento externo) en ' + (Date.now() - t0) + 'ms');
+      // 2. Detección y corrección de inversión (fondo oscuro, líneas claras)
+      this.inverted = (gsum / (w * h)) < 110;
+      if (this.inverted) {
+        for (let i = 0; i < bin.length; i++) {
+          bin[i] = bin[i] === 1 ? 0 : 1;
+        }
+      }
+
+      this.bin = bin; this.w = w; this.h = h;
+      
+      // 3. Calcular proyecciones
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          if (bin[y * w + x] === 1) {
+            rowSum[y]++;
+            colSum[x]++;
+          }
+        }
+      }
+
+      this.rowSum = rowSum; this.colSum = colSum;
+      logger.info('  Evidencia lista (Umbral global simple' + (this.inverted ? ', invertido' : '') + ') en ' + (Date.now() - t0) + 'ms');
+    }
     return this;
   }
 
   measure(start, axis, gapTolerance) {
+    if (!this.bin) return { coverage: 0, runRatio: 0, segRatio: 0, consecutive: 0, end: 0, drift: 0, axis: 'h' };
     let gt = Number(gapTolerance);
     if (!isFinite(gt) || gt < 0) gt = this.gapTolerance;
     const w = this.w, h = this.h, bin = this.bin, S = this.segments;
@@ -139,7 +155,7 @@ class LineValidator {
   }
 
   filterResult(result) {
-    if (!this.bin) return result;
+    if (!this.bin || !result || !result.lines) return result; // Safeguard contra null
     const kept = []; let rejected = 0;
     let hAcc = 0, hRej = 0, vAcc = 0, vRej = 0;
 
