@@ -29,7 +29,7 @@ class LineValidator {
     const w = imageData.width, h = imageData.height;
     
     // Forzar reinicialización si falta algo o las dimensiones cambiaron
-    if (!this.bin || this.w !== w || this.h !== h || !this.rowSum || !this.colSum) {
+    if (!this.bin || this._lastImage !== imageData || !this.rowSum || !this.colSum) {
       const t0 = Date.now();
       const d = imageData.data;
 
@@ -68,7 +68,8 @@ class LineValidator {
       }
 
       this.rowSum = rowSum; this.colSum = colSum;
-      logger.info('  Evidencia lista (Umbral global simple' + (this.inverted ? ', invertido' : '') + ') en ' + (Date.now() - t0) + 'ms');
+      this._lastImage = imageData;
+    logger.info('  Evidencia lista (Umbral global simple' + (this.inverted ? ', invertido' : '') + ') en ' + (Date.now() - t0) + 'ms');
     }
     return this;
   }
