@@ -31,13 +31,19 @@ class SmartAnalyzer {
     const thick=this.thickness(hP,vP);
     const aspect=w/h;
     const type=this.classify({density,isDark,thick,aspect,hPeaks,vPeaks,mean});
+    const skewAngle=this.detectSkew(imageData);
     this.imageProfile={
       width:w,height:h,aspectRatio:aspect.toFixed(2),
       meanGray:Math.round(mean),contrast:mx-mn,
       edgeDensity:density.toFixed(2),isDark,
       hPeaks,vPeaks,avgLineThickness:thick.toFixed(2),
-      imageType:type,analysisTime:Date.now()-t0
+      imageType:type,skewAngle:skewAngle,analysisTime:Date.now()-t0
     };
+    if(Math.abs(skewAngle)>0.3){
+      logger.info('  ⚠️ Rotación detectada: '+skewAngle.toFixed(2)+'° (se aplicará deskew)');
+    } else {
+      logger.info('  ✓ Imagen recta (rotación: '+skewAngle.toFixed(2)+'°, sin corrección)');
+    }
     logger.info('=== ANALISIS DE IMAGEN ===');
     logger.info('Tamano: '+w+'x'+h+' (aspecto: '+aspect.toFixed(2)+')');
     logger.info('Brillo promedio: '+Math.round(mean)+(isDark?' (OSCURA)':' (CLARA)'));
@@ -49,6 +55,52 @@ class SmartAnalyzer {
     logger.info('Tiempo de analisis: '+(Date.now()-t0)+'ms');
     return this.imageProfile;
   }
+
+  detectSkew(imageData){
+    const w=imageData.width, h=imageData.height, d=imageData.data;
+    const gray=new Float32Array(w*h);
+    for(let i=0,j=0;i<d.length;i+=4,j++){
+      gray[j]=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
+    }
+    let bestAngle=0, bestVar=-1;
+    const step=2;
+    for(let angle=-3; angle<=3; angle+=0.5){
+      const v=this.projectionVariance(gray,w,h,angle,step);
+      if(v>bestVar){bestVar=v; bestAngle=angle;}
+    }
+    for(let angle=Math.max(-3,bestAngle-0.5); angle<=Math.min(3,bestAngle+0.5); angle+=0.1){
+      const v=this.projectionVariance(gray,w,h,angle,step);
+      if(v>bestVar){bestVar=v; bestAngle=angle;}
+    }
+    return bestAngle;
+  }
+  projectionVariance(gray,w,h,angle,step){
+    if(Math.abs(angle)<0.01){
+      const proj=new Array(Math.ceil(h/step)).fill(0);
+      for(let y=0;y<h;y+=step){
+        for(let x=0;x<w;x+=step){
+          proj[Math.floor(y/step)]+=gray[y*w+x];
+        }
+      }
+      const m=proj.reduce((a,b)=>a+b,0)/proj.length;
+      let v=0; for(let i=0;i<proj.length;i++) v+=Math.pow(proj[i]-m,2);
+      return v/proj.length;
+    }
+    const rad=angle*Math.PI/180, cos=Math.cos(rad), sin=Math.sin(rad);
+    const cx=w/2, cy=h/2;
+    const proj=new Array(Math.ceil(h/step)).fill(0);
+    for(let y=0;y<h;y+=step){
+      for(let x=0;x<w;x+=step){
+        const srcY=Math.round(-(x-cx)*sin+(y-cy)*cos+cy);
+        const idx=Math.floor(srcY/step);
+        if(idx>=0 && idx<proj.length) proj[idx]+=gray[y*w+x];
+      }
+    }
+    const m=proj.reduce((a,b)=>a+b,0)/proj.length;
+    let v=0; for(let i=0;i<proj.length;i++) v+=Math.pow(proj[i]-m,2);
+    return v/proj.length;
+  }
+
   countPeaks(p,minDist){
     const n=p.length;
     const sorted=[...p].sort((a,b)=>b-a);

@@ -3,6 +3,10 @@ class Preprocessor {
 
   adapt(imageData, profile) {
     const t0 = Date.now();
+    // Aplicar deskew si el análisis detectó rotación
+    if(profile && Math.abs(profile.skewAngle) > 0.3){
+      imageData = this.rotateImageData(imageData, profile.skewAngle);
+    }
     const type = (profile && profile.imageType) || 'DEFAULT';
     const mean = (profile && typeof profile.meanGray === 'number') ? profile.meanGray : 200;
     const thick = profile ? parseFloat(profile.avgLineThickness) || 1 : 1;
@@ -231,6 +235,46 @@ class Preprocessor {
       rgba[i*4] = v; rgba[i*4+1] = v; rgba[i*4+2] = v; rgba[i*4+3] = 255;
     }
     return new ImageData(rgba, gray.width, gray.height);
+  }
+
+
+  rotateImageData(imageData, angleDeg){
+    if(Math.abs(angleDeg)<0.01) return imageData;
+    const t0=Date.now();
+    const w=imageData.width, h=imageData.height;
+    const src=imageData.data;
+    const dst=new Uint8ClampedArray(src.length);
+    const rad=-angleDeg*Math.PI/180;
+    const cos=Math.cos(rad), sin=Math.sin(rad);
+    const cx=w/2, cy=h/2;
+    // Calcular bounding box para no perder contenido
+    const corners=[[0,0],[w,0],[0,h],[w,h]];
+    let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+    for(const [x,y] of corners){
+      const dx=x-cx, dy=y-cy;
+      const nx=dx*cos-dy*sin+cx, ny=dx*sin+dy*cos+cy;
+      if(nx<minX)minX=nx; if(nx>maxX)maxX=nx;
+      if(ny<minY)minY=ny; if(ny>maxY)maxY=ny;
+    }
+    const offX=Math.round(cx-minX), offY=Math.round(cy-minY);
+    const nw=Math.round(maxX-minX), nh=Math.round(maxY-minY);
+    const out=new Uint8ClampedArray(nw*nh*4);
+    for(let y=0;y<nh;y++){
+      for(let x=0;x<nw;x++){
+        const dx=x-offX, dy=y-offY;
+        const srcX=Math.round(dx*cos+dy*sin+cx);
+        const srcY=Math.round(-dx*sin+dy*cos+cy);
+        const di=(y*nw+x)*4;
+        if(srcX>=0 && srcX<w && srcY>=0 && srcY<h){
+          const si=(srcY*w+srcX)*4;
+          out[di]=src[si]; out[di+1]=src[si+1]; out[di+2]=src[si+2]; out[di+3]=src[si+3];
+        } else {
+          out[di]=255; out[di+1]=255; out[di+2]=255; out[di+3]=255;
+        }
+      }
+    }
+    logger.info('  Deskew aplicado: '+angleDeg.toFixed(2)+'° ('+(Date.now()-t0)+'ms, '+nw+'x'+nh+')');
+    return new ImageData(out,nw,nh);
   }
 
   applyLineProfile(imageData, profileName) {
