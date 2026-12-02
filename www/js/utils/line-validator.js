@@ -6,8 +6,6 @@ class LineValidator {
     this.gapTolerance = 4;
     this.segments = 12;
     this.segMin = 0.35;
-    this.bradleyT = 8;
-    this.windowDivisor = 12;
     this.profileType = 'DEFAULT';
     this.bin = null; this.w = 0; this.h = 0;
     this.rowSum = null; this.colSum = null;
@@ -15,23 +13,8 @@ class LineValidator {
   }
 
   setProfile(imageType) {
-    var t = 8, div = 12;
-    switch (imageType) {
-      case 'TABLA_DENSA_FINA':      t = 6;  div = 18; break;
-      case 'TABLA_DENSA_GRUESA':    t = 8;  div = 12; break;
-      case 'TABLA_COMPLEJA':        t = 7;  div = 15; break;
-      case 'TABLA_OSCURA_FINA':     t = 10; div = 15; break;
-      case 'TABLA_OSCURA_GRUESA':   t = 10; div = 12; break;
-      case 'TABLA_PANTALLA_PC':     t = 10; div = 12;  break;  // ← FIX: div=6 para líneas gruesas
-      case 'TABLA_ANCHA_OSCURA':    t = 10; div = 12; break;
-      case 'TABLA_SIMPLE':          t = 8;  div = 12; break;
-      default:                      t = 8;  div = 12; break;
-    }
-    if (t !== this.bradleyT || div !== this.windowDivisor) this.invalidate();
-    this.bradleyT = t;
-    this.windowDivisor = div;
     this.profileType = imageType || 'DEFAULT';
-    logger.info('  Perfil Bradley para ' + this.profileType + ': t=' + t + '%, ventana=min/' + div);
+    // Ya no ajustamos parámetros de Bradley porque la binarización es externa.
   }
 
   invalidate() {
@@ -44,71 +27,34 @@ class LineValidator {
     const t0 = Date.now();
     const d = imageData.data;
 
-    let win = Math.max(9, Math.round(Math.min(w, h) / this.windowDivisor));
-    if (win % 2 === 0) win++;
-    const half = (win - 1) / 2;
-
-    const pw = w + 2 * half;
-    const ph = h + 2 * half;
-    const gray = new Float32Array(pw * ph);
+    const bin = new Uint8Array(w * h);
+    const rowSum = new Int32Array(h), colSum = new Int32Array(w);
     let gsum = 0;
 
-    for (let y = 0; y < ph; y++) {
-      for (let x = 0; x < pw; x++) {
-        const ox = Math.max(0, Math.min(w - 1, x - half));
-        const oy = Math.max(0, Math.min(h - 1, y - half));
-        const idx = (oy * w + ox) * 4;
+    // Umbral global simple: confiamos en que el preprocesador general ya hizo el trabajo pesado.
+    // Asumimos que las líneas son oscuras (< 128) y el fondo es claro.
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const idx = (y * w + x) * 4;
         const v = 0.299 * d[idx] + 0.587 * d[idx+1] + 0.114 * d[idx+2];
-        gray[y * pw + x] = v;
-        if (x >= half && x < w + half && y >= half && y < h + half) {
-          gsum += v;
-        }
+        gsum += v;
+        bin[y * w + x] = v < 128 ? 1 : 0;
       }
     }
 
     this.inverted = (gsum / (w * h)) < 110;
-    if (this.inverted) {
-      for (let i = 0; i < gray.length; i++) gray[i] = 255 - gray[i];
-    }
 
-    const iw = pw + 1;
-    const integ = new Float64Array(iw * (ph + 1));
-    for (let y = 0; y < ph; y++) {
-      let rs = 0;
-      for (let x = 0; x < pw; x++) {
-        rs += gray[y * pw + x];
-        integ[(y + 1) * iw + (x + 1)] = rs + integ[y * iw + (x + 1)];
-      }
-    }
-
-    const k = 1 - this.bradleyT / 100;
-    const bin = new Uint8Array(w * h);
-    const rowSum = new Int32Array(h), colSum = new Int32Array(w);
-    const winArea = win * win;
-
+    this.bin = bin; this.w = w; this.h = h;
     for (let y = 0; y < h; y++) {
-      const i_top = y;
-      const i_bottom = y + win;
       for (let x = 0; x < w; x++) {
-        const j_left = x;
-        const j_right = x + win;
-
-        const s = integ[i_bottom * iw + j_right] - integ[i_top * iw + j_right]
-                - integ[i_bottom * iw + j_left] + integ[i_top * iw + j_left];
-
-        const centerVal = gray[(y + half) * pw + (x + half)];
-
-        if (centerVal < (s / winArea) * k) {
-          bin[y * w + x] = 1;
+        if (bin[y * w + x] === 1) {
           rowSum[y]++;
           colSum[x]++;
         }
       }
     }
 
-    this.bin = bin; this.w = w; this.h = h;
-    this.rowSum = rowSum; this.colSum = colSum;
-    logger.info('  Evidencia lista (Bradley t=' + this.bradleyT + '%, win=' + win + ', invertido=' + this.inverted + ', padding=OK) en ' + (Date.now() - t0) + 'ms');
+    logger.info('  Evidencia lista (Umbral global simple, preprocesamiento externo) en ' + (Date.now() - t0) + 'ms');
     return this;
   }
 
