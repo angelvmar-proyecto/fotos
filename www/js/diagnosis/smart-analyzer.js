@@ -39,7 +39,7 @@ class SmartAnalyzer {
       hPeaks,vPeaks,avgLineThickness:thick.toFixed(2),
       imageType:type,skewAngle:skewAngle,analysisTime:Date.now()-t0
     };
-    if(Math.abs(skewAngle)>0.3){
+    if(Math.abs(skewAngle)>1.5){
       logger.info('  ⚠️ Rotación detectada: '+skewAngle.toFixed(2)+'° (se aplicará deskew)');
     } else {
       logger.info('  ✓ Imagen recta (rotación: '+skewAngle.toFixed(2)+'°, sin corrección)');
@@ -58,47 +58,53 @@ class SmartAnalyzer {
 
   detectSkew(imageData){
     const w=imageData.width, h=imageData.height, d=imageData.data;
-    const gray=new Float32Array(w*h);
+    // Binarizar: 1 si es oscuro (<128), 0 si es claro. Ignora texto y colores.
+    const bin=new Uint8Array(w*h);
     for(let i=0,j=0;i<d.length;i+=4,j++){
-      gray[j]=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
+      const g=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
+      bin[j]=g<128?1:0;
     }
     let bestAngle=0, bestVar=-1;
     const step=2;
-    for(let angle=-10; angle<=10; angle+=0.5){
-      const v=this.projectionVariance(gray,w,h,angle,step);
+    // Rango ±5° (las rotaciones reales rara vez superan 3-4°)
+    for(let angle=-5; angle<=5; angle+=0.5){
+      const v=this.projectionVariance(bin,w,h,angle,step);
       if(v>bestVar){bestVar=v; bestAngle=angle;}
     }
-    for(let angle=Math.max(-10,bestAngle-0.5); angle<=Math.min(10,bestAngle+0.5); angle+=0.1){
-      const v=this.projectionVariance(gray,w,h,angle,step);
+    for(let angle=Math.max(-5,bestAngle-0.5); angle<=Math.min(5,bestAngle+0.5); angle+=0.1){
+      const v=this.projectionVariance(bin,w,h,angle,step);
       if(v>bestVar){bestVar=v; bestAngle=angle;}
     }
     return bestAngle;
   }
-  projectionVariance(gray,w,h,angle,step){
-    if(Math.abs(angle)<0.01){
-      const proj=new Array(Math.ceil(h/step)).fill(0);
-      for(let y=0;y<h;y+=step){
-        for(let x=0;x<w;x+=step){
-          proj[Math.floor(y/step)]+=gray[y*w+x];
-        }
-      }
-      const m=proj.reduce((a,b)=>a+b,0)/proj.length;
-      let v=0; for(let i=0;i<proj.length;i++) v+=Math.pow(proj[i]-m,2);
-      return v/proj.length;
-    }
-    const rad=angle*Math.PI/180, cos=Math.cos(rad), sin=Math.sin(rad);
-    const cx=w/2, cy=h/2;
-    const proj=new Array(Math.ceil(h/step)).fill(0);
+  projectionVariance(bin,w,h,angle,step){
+    const rad=angle*Math.PI/180;
+    const sin=Math.sin(rad), cos=Math.cos(rad);
+    const maxProj=Math.ceil(w*Math.abs(sin)+h*Math.abs(cos));
+    const proj=new Array(maxProj).fill(0);
+    let count=0;
     for(let y=0;y<h;y+=step){
       for(let x=0;x<w;x+=step){
-        const srcY=Math.round(-(x-cx)*sin+(y-cy)*cos+cy);
-        const idx=Math.floor(srcY/step);
-        if(idx>=0 && idx<proj.length) proj[idx]+=gray[y*w+x];
+        if(bin[y*w+x]===1){
+          // Proyección correcta sobre el eje perpendicular a las líneas
+          const p=Math.floor((-x*sin+y*cos)/step);
+          const idx=p+Math.ceil(h/step);
+          if(idx>=0 && idx<proj.length){proj[idx]++; count++;}
+        }
       }
     }
-    const m=proj.reduce((a,b)=>a+b,0)/proj.length;
-    let v=0; for(let i=0;i<proj.length;i++) v+=Math.pow(proj[i]-m,2);
-    return v/proj.length;
+    if(count===0) return 0;
+    let sum=0, sumSq=0, n=0;
+    for(let i=0;i<proj.length;i++){
+      if(proj[i]>0){sum+=proj[i]; sumSq+=proj[i]*proj[i]; n++;}
+    }
+    if(n===0) return 0;
+    const mean=sum/n;
+    let v=0;
+    for(let i=0;i<proj.length;i++){
+      if(proj[i]>0) v+=Math.pow(proj[i]-mean,2);
+    }
+    return v/n;
   }
 
   countPeaks(p,minDist){
