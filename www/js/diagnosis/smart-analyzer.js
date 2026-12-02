@@ -64,11 +64,11 @@ class SmartAnalyzer {
     }
     let bestAngle=0, bestVar=-1;
     const step=2;
-    for(let angle=-3; angle<=3; angle+=0.5){
+    for(let angle=-10; angle<=10; angle+=0.5){
       const v=this.projectionVariance(gray,w,h,angle,step);
       if(v>bestVar){bestVar=v; bestAngle=angle;}
     }
-    for(let angle=Math.max(-3,bestAngle-0.5); angle<=Math.min(3,bestAngle+0.5); angle+=0.1){
+    for(let angle=Math.max(-10,bestAngle-0.5); angle<=Math.min(10,bestAngle+0.5); angle+=0.1){
       const v=this.projectionVariance(gray,w,h,angle,step);
       if(v>bestVar){bestVar=v; bestAngle=angle;}
     }
