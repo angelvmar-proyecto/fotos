@@ -4,7 +4,7 @@ class Preprocessor {
   adapt(imageData, profile) {
     const t0 = Date.now();
     // Aplicar deskew si el análisis detectó rotación
-    if(profile && Math.abs(profile.skewAngle) > 0.3){
+    if(profile && Math.abs(profile.skewAngle) > 1.5){
       imageData = this.rotateImageData(imageData, profile.skewAngle);
     }
     const type = (profile && profile.imageType) || 'DEFAULT';
