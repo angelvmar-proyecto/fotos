@@ -43,7 +43,7 @@ class LineValidator {
           const idx = (y * w + x) * 4;
           const v = 0.299 * d[idx] + 0.587 * d[idx+1] + 0.114 * d[idx+2];
           gsum += v;
-          bin[y * w + x] = v < (gsum / (w * h) - 25) ? 1 : 0;
+          bin[y * w + x] = v < 128 ? 1 : 0;
         }
       }
 
