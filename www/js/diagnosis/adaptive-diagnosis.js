@@ -50,7 +50,7 @@ class AdaptiveDiagnosis {
   }
   
   analyze(results){
-    const W=imageData.width,H=imageData.height;
+    const first=results.find(r=>r.imageData); const W=first?first.imageData.width:0; const H=first?first.imageData.height:0;
     // imageData se prepara por cada resultado en el loop
     const pre=results.map(r=>{
     try{lineValidator.prepare(r.imageData);}catch(e){}const d=this.dedupe(r.lines||[]);return {r:r,lines:d.lines,dups:d.dups};});
