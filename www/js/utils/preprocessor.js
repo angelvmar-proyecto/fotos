@@ -108,7 +108,20 @@ class Preprocessor {
   sauvolaThresholdOptimized(gray, windowSize, k) {
     const data = gray.data, width = gray.width, height = gray.height;
     const binary = new Uint8Array(width * height);
-    const half = Math.floor(windowSize / 2), R = 128;
+    
+    // Calcular media global para adaptar k
+    let globalSum = 0;
+    for (let i = 0; i < data.length; i++) globalSum += data[i];
+    const globalMean = globalSum / data.length;
+    
+    // k adaptativo: imágenes claras necesitan k más bajo para detectar líneas tenues
+    // Transición suave: k=0.5 para mean<180, k=0.1 para mean>230
+    const adaptiveK = globalMean > 180 ? k * Math.max(0.2, 1 - (globalMean - 180) / 100) : k;
+    
+    // WindowSize mínimo 25 para capturar contexto de líneas de tabla
+    const adaptiveWin = Math.max(windowSize, 25);
+    const half = Math.floor(adaptiveWin / 2), R = 128;
+    
     const integral = new Float64Array((width + 1) * (height + 1));
     const integralSq = new Float64Array((width + 1) * (height + 1));
     for (let y = 0; y < height; y++) {
@@ -132,7 +145,7 @@ class Preprocessor {
         const sumSq = integralSq[i4] - integralSq[i2] - integralSq[i3] + integralSq[i1];
         const m = sum / count;
         const std = Math.sqrt(Math.max(0, (sumSq / count) - (m * m)));
-        const threshold = m * (1 + k * (std / R - 1));
+        const threshold = m * (1 + adaptiveK * (std / R - 1));
         binary[y * width + x] = data[y * width + x] < threshold ? 1 : 0;
       }
     }
