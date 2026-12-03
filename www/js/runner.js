@@ -82,10 +82,12 @@ class AlgorithmRunner {
         if (acc !== null && acc > bestAccuracy) {
           bestAccuracy = acc;
           bestResult = result;
+          bestResult.imageData = prep.imageData;
           bestProfile = profName;
         }
       } else {
-        bestResult = result; // Sin GT, nos quedamos con el último evaluado
+        bestResult = result;
+        bestResult.imageData = prep.imageData;
       }
     }
 

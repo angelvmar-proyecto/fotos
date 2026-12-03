@@ -282,7 +282,7 @@ async function runAlgorithms(){
   hideStatus();
   if(algorithmResults.length&&!cancelRequested){
     try{
-      var dg=selector.analyze(algorithmResults,currentImageData);
+      var dg=selector.analyze(algorithmResults);
       showDiagnosis(dg);
       buildCombined(dg);
       updateLayerControls();

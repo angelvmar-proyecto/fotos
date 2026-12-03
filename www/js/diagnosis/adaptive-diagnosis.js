@@ -49,10 +49,11 @@ class AdaptiveDiagnosis {
     }catch(e){return 1;}
   }
   
-  analyze(results,imageData){
+  analyze(results){
     const W=imageData.width,H=imageData.height;
-    try{lineValidator.prepare(imageData);}catch(e){}
-    const pre=results.map(r=>{const d=this.dedupe(r.lines||[]);return {r:r,lines:d.lines,dups:d.dups};});
+    // imageData se prepara por cada resultado en el loop
+    const pre=results.map(r=>{
+    try{lineValidator.prepare(r.imageData);}catch(e){}const d=this.dedupe(r.lines||[]);return {r:r,lines:d.lines,dups:d.dups};});
     const counts=pre.map(p=>p.lines.length).filter(n=>n>0).sort((a,b)=>a-b);
     const ref=counts.length?counts[Math.min(counts.length-1,Math.floor(counts.length*0.75))]:0;
     logger.info('=== DIAGNOSTICO DE CALIDAD VISUAL (sin velocidad) ===');
