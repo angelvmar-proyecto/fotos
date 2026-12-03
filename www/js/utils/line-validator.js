@@ -14,7 +14,7 @@ class LineValidator {
 
   setProfile(imageType) {
     this.profileType = imageType || 'DEFAULT';
-    // Ya no ajustamos parámetros de Bradley porque la binarización es externa.
+    // La binarización usa umbral global adaptativo (meanGray - 25).
   }
 
   invalidate() {
@@ -37,13 +37,22 @@ class LineValidator {
       const rowSum = new Int32Array(h), colSum = new Int32Array(w);
       let gsum = 0;
 
-      // 1. Umbral global simple
+      // 1. Calcular media global
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
           const idx = (y * w + x) * 4;
           const v = 0.299 * d[idx] + 0.587 * d[idx+1] + 0.114 * d[idx+2];
           gsum += v;
-          bin[y * w + x] = v < 128 ? 1 : 0;
+        }
+      }
+      const meanGray = gsum / (w * h);
+      const threshold = meanGray - 25;
+      // 2. Binarizar con umbral adaptativo
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const idx = (y * w + x) * 4;
+          const v = 0.299 * d[idx] + 0.587 * d[idx+1] + 0.114 * d[idx+2];
+          bin[y * w + x] = v < threshold ? 1 : 0;
         }
       }
 
