@@ -56,6 +56,34 @@ class LineValidator {
         }
       }
 
+      
+      // Calcular grosor promedio de líneas (para umbral adaptativo de fusión)
+      let totalThickness = 0, lineCount = 0;
+      for (let y = 0; y < h; y++) {
+        let run = 0;
+        for (let x = 0; x < w; x++) {
+          if (bin[y * w + x]) { run++; }
+          else if (run > 2) { totalThickness += run; lineCount++; run = 0; }
+          else { run = 0; }
+        }
+        if (run > 2) { totalThickness += run; lineCount++; }
+      }
+      // Hacer lo mismo en vertical y promediar
+      let totalThicknessV = 0, lineCountV = 0;
+      for (let x = 0; x < w; x++) {
+        let run = 0;
+        for (let y = 0; y < h; y++) {
+          if (bin[y * w + x]) { run++; }
+          else if (run > 2) { totalThicknessV += run; lineCountV++; run = 0; }
+          else { run = 0; }
+        }
+        if (run > 2) { totalThicknessV += run; lineCountV++; }
+      }
+      this.thickness = lineCount + lineCountV > 0 
+        ? Math.round((totalThickness / Math.max(1, lineCount) + totalThicknessV / Math.max(1, lineCountV)) / 2)
+        : 1;
+      if (this.thickness < 1) this.thickness = 1;
+
       // 2. Detección y corrección de inversión (fondo oscuro, líneas claras)
       this.inverted = (gsum / (w * h)) < 110;
       if (this.inverted) {
@@ -193,7 +221,8 @@ class LineValidator {
     return result;
   }
 
-  mergeCloseLines(lines, maxDistance = 15) {
+  mergeCloseLines(lines, maxDistance) {
+    const threshold = maxDistance !== undefined ? maxDistance : Math.max(3, Math.round(this.thickness * 0.7));
     if (lines.length < 2) return lines;
     
     const merged = [];
@@ -223,7 +252,7 @@ class LineValidator {
           dist = Math.abs((line.x1 + line.x2) / 2 - (other.x1 + other.x2) / 2);
         }
         
-        if (dist < maxDistance) {
+        if (dist < threshold) {
           group.push(other);
           used[j] = true;
         }
