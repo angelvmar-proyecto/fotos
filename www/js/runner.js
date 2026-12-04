@@ -27,10 +27,6 @@ class AlgorithmRunner {
       logger.info('  [COORDS] ' + result.algorithm + ': H(' + uniqueH.length + ') V(' + uniqueV.length + ')');
     } catch (e) {}
   }
-
-   catch (e) { return null; }
-  }
-
   async runAlgorithm(name, imageData) {
     const algo = this.algorithms.get(name);
     if (!algo) throw new Error("Algoritmo no encontrado: " + name);
