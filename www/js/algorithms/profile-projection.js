@@ -48,20 +48,15 @@ class ProfileProjection {
       lines: hLines, metrics: { totalLines: hLines.length }
     });
     const keptH = hRes.lines;
-    const vRes = lineValidator.filterResult({
-      algorithm: this.name, color: this.color,
-      lines: vLines, metrics: { totalLines: vLines.length }
-    });
-    const keptV = vRes.lines;
-    const lines = keptH.concat(keptV);
+    const lines = keptH.concat(vLines);
 
     this.audit(lines, w, h);
     const time = Date.now() - t0;
-    logger.info('Profile Projection completado en ' + time + 'ms. Lineas: ' + lines.length + ' (H=' + keptH.length + ' V=' + keptV.length + ')');
+    logger.info('Profile Projection completado en ' + time + 'ms. Lineas: ' + lines.length + ' (H=' + keptH.length + ' V=' + vLines.length + ')');
     
     const result = {
       algorithm: this.name, color: this.color, lines: lines,
-      metrics: { totalLines: lines.length, executionTime: time, hLines: keptH.length, vLines: keptV.length }
+      metrics: { totalLines: lines.length, executionTime: time, hLines: keptH.length, vLines: vLines.length, verticalsUnfiltered: true }
     };
     
     // === INTEGRACIÓN DEL POST-PROCESADOR UNIFICADO ===
