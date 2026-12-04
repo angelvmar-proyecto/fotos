@@ -46,7 +46,7 @@ class LineValidator {
         }
       }
       const meanGray = gsum / (w * h);
-      const threshold = meanGray - 25;
+      const threshold = meanGray - 15;
       // 2. Binarizar con umbral adaptativo
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
