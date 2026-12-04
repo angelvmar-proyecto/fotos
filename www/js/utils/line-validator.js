@@ -185,10 +185,13 @@ class LineValidator {
     result.metrics.totalLines = kept.length;
     result.metrics.rejectedByEvidence = rejected;
     logger.info('  Validacion: H=' + hAcc + '/' + (hAcc+hRej) + ' V=' + vAcc + '/' + (vAcc+vRej) + ' (descartadas: ' + rejected + ')');
+    
+    // Fusionar líneas paralelas cercanas (< 15px)
+    result.lines = this.mergeCloseLines(result.lines, 15);
+    result.metrics.totalLines = result.lines.length;
+    
     return result;
   }
-}
-const lineValidator = new LineValidator();
 
   mergeCloseLines(lines, maxDistance = 15) {
     if (lines.length < 2) return lines;
@@ -258,6 +261,9 @@ const lineValidator = new LineValidator();
     
     return merged;
   }
+}
+const lineValidator = new LineValidator();
+
 
 window.LineValidator = LineValidator;
 window.lineValidator = lineValidator;
