@@ -28,16 +28,7 @@ class AlgorithmRunner {
     } catch (e) {}
   }
 
-  _validate(result, profileName) {
-    try {
-      var ls = window.learningSystem, gt = window.GroundTruth, name = window.currentImageName;
-      if (!ls || !gt || !name || !gt[name] || !result || !result.lines) return null;
-      var m = ls.compareWithGroundTruth(result.lines, gt[name]);
-      if (!m) return null;
-      var tot = m.horizontal.groundTruth + m.vertical.groundTruth;
-      logger.info('    [GT-' + profileName + '] Accuracy: ' + m.overall.accuracy + '% | Aciertos: ' + m.overall.totalMatches + '/' + tot + ' | Fantasmas: ' + m.overall.totalPhantoms + ' | Desfase: ' + m.overall.avgDrift + 'px');
-      return parseFloat(m.overall.accuracy);
-    } catch (e) { return null; }
+   catch (e) { return null; }
   }
 
   async runAlgorithm(name, imageData) {
@@ -54,50 +45,44 @@ class AlgorithmRunner {
     logger.info("Evaluando " + name + " con 4 perfiles de preprocesamiento...");
     
     var profiles = ['NATIVO', 'SAUVOLA', 'MORFOLOGICO', 'AGRESIVO'];
-    var gt = window.GroundTruth, imgName = window.currentImageName;
-    var hasGT = (gt && imgName && gt[imgName]);
-    
-    var bestResult = null, bestAccuracy = -1, bestProfile = 'NATIVO';
+    var bestResult = null;
+    var bestScore = -1;
+    var bestProfile = 'NATIVO';
     var smartProfile = (window.smartAnalyzer && window.smartAnalyzer.imageProfile) ? window.smartAnalyzer.imageProfile : null;
 
     for (var p = 0; p < profiles.length; p++) {
       var profName = profiles[p];
-      
+
       // 1. Aplicar preprocesamiento
       var prep = preprocessor.applyLineProfile(imageData, profName, smartProfile);
       if (p === 0) logger.info('  ' + prep.desc + ' (tiempo: ' + prep.time + 'ms)');
-      
-      // 2. Ejecutar algoritmo sobre la imagen preprocesada
-      // NOTA: Para que esto funcione, el algoritmo debe respetar la imagen de entrada. 
-      // Si el algoritmo fuerza su propia binarización interna, el perfil NATIVO, MORFOLOGICO y AGRESIVO 
-      // le entregarán la imagen en escala de grises modificada, y SAUVOLA le entregará binario directo.
+
+      // 2. Ejecutar algoritmo
       var result = await algo.detect(prep.imageData);
-      
-      // 3. Loguear coordenadas solo una vez (para no saturar el log)
+
+      // 3. Loguear coordenadas solo una vez
       if (p === 0) this._logCoordinates(result);
-      
-      // 4. Validar contra Ground Truth
-      if (hasGT) {
-        var acc = this._validate(result, profName);
-        if (acc !== null && acc > bestAccuracy) {
-          bestAccuracy = acc;
-          bestResult = result;
-          bestResult.imageData = prep.imageData;
-          bestProfile = profName;
-        }
-      } else {
+
+      // 4. Evaluar calidad INTRÍNSECA (sin Ground Truth)
+      // filterResult ya eliminó líneas basura. Usamos cantidad de líneas válidas,
+      // penalizando excesos masivos (>150) que indican ruido no filtrado.
+      var lines = result.lines || [];
+      var score = lines.length;
+      if (lines.length > 150) {
+        score = 150 - (lines.length - 150); // Penalización por exceso de ruido
+      }
+
+      if (score > bestScore) {
+        bestScore = score;
         bestResult = result;
-        bestResult.imageData = prep.imageData;
+        bestResult.imageData = prep.imageData; // Guardar para el diagnóstico
+        bestProfile = profName;
       }
     }
 
-    if (hasGT) {
-      logger.info('  🏆 MEJOR PREPROCESAMIENTO para ' + name + ': ' + bestProfile + ' (Accuracy: ' + bestAccuracy + '%)');
-    } else {
-      logger.info('  (Sin Ground Truth para esta imagen, se usó el último perfil evaluado)');
-    }
+    logger.info('  🏆 MEJOR PREPROCESAMIENTO para ' + name + ': ' + bestProfile + ' (Score intrínseco: ' + bestScore + ')');
 
-    // Guardar el mejor resultado para que Cell Detector pueda usarlo como evidencia si es necesario
+    // Guardar el mejor resultado para que Cell Detector pueda usarlo como evidencia
     if (name === "Echo Radar") algo.lastResult = bestResult;
 
     return bestResult;
