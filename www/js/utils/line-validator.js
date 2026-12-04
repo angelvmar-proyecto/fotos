@@ -189,5 +189,75 @@ class LineValidator {
   }
 }
 const lineValidator = new LineValidator();
+
+  mergeCloseLines(lines, maxDistance = 15) {
+    if (lines.length < 2) return lines;
+    
+    const merged = [];
+    const used = new Array(lines.length).fill(false);
+    
+    for (let i = 0; i < lines.length; i++) {
+      if (used[i]) continue;
+      
+      const line = lines[i];
+      const group = [line];
+      used[i] = true;
+      
+      // Buscar líneas paralelas cercanas
+      for (let j = i + 1; j < lines.length; j++) {
+        if (used[j]) continue;
+        
+        const other = lines[j];
+        if (line.angle !== other.angle) continue;
+        
+        // Calcular distancia entre líneas paralelas
+        let dist;
+        if (line.angle === 0) {
+          // Horizontales: distancia en Y
+          dist = Math.abs((line.y1 + line.y2) / 2 - (other.y1 + other.y2) / 2);
+        } else {
+          // Verticales: distancia en X
+          dist = Math.abs((line.x1 + line.x2) / 2 - (other.x1 + other.x2) / 2);
+        }
+        
+        if (dist < maxDistance) {
+          group.push(other);
+          used[j] = true;
+        }
+      }
+      
+      // Fusionar líneas del grupo
+      if (group.length === 1) {
+        merged.push(line);
+      } else {
+        const mergedLine = { ...line };
+        
+        if (line.angle === 0) {
+          // Horizontales: promediar Y, mantener X mínimo y máximo
+          const avgY = group.reduce((sum, l) => sum + (l.y1 + l.y2) / 2, 0) / group.length;
+          const minX = Math.min(...group.map(l => l.x1));
+          const maxX = Math.max(...group.map(l => l.x2));
+          mergedLine.y1 = Math.round(avgY);
+          mergedLine.y2 = Math.round(avgY);
+          mergedLine.x1 = minX;
+          mergedLine.x2 = maxX;
+        } else {
+          // Verticales: promediar X, mantener Y mínimo y máximo
+          const avgX = group.reduce((sum, l) => sum + (l.x1 + l.x2) / 2, 0) / group.length;
+          const minY = Math.min(...group.map(l => l.y1));
+          const maxY = Math.max(...group.map(l => l.y2));
+          mergedLine.x1 = Math.round(avgX);
+          mergedLine.x2 = Math.round(avgX);
+          mergedLine.y1 = minY;
+          mergedLine.y2 = maxY;
+        }
+        
+        merged.push(mergedLine);
+      }
+    }
+    
+    return merged;
+  }
+
 window.LineValidator = LineValidator;
 window.lineValidator = lineValidator;
