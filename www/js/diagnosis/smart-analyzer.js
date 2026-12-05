@@ -110,7 +110,7 @@ class SmartAnalyzer {
   countPeaks(p,minDist){
     const n=p.length;
     const sorted=[...p].sort((a,b)=>b-a);
-    const threshold=sorted[Math.floor(n*0.1)]*0.3;
+    const maxP = Math.max(...p); const threshold = maxP * 0.25; // 25% del pico máximo para ignorar ruido
     const peaks=[];
     for(let i=1;i<n-1;i++){
       if(p[i]>threshold&&p[i]>=p[i-1]&&p[i]>=p[i+1]){
