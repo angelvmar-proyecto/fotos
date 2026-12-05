@@ -152,50 +152,33 @@ class SmartAnalyzer {
     return 'TABLA_SIMPLE';
   }
   suggestAlgorithms(p){
-    const s={primary:[],secondary:[],avoid:['Ridge Detector','Morphological'],params:{}};
-    switch(p.imageType){
-      case 'TABLA_DENSA_FINA':
-        s.primary=['Cell Detector','Echo Radar'];
-        s.secondary=['Profile Projection','Fourier Analysis','Line Enhancer','Lattice Radar'];
-        s.params={
-          'Echo Radar':{minCoverage:0.35,minRunRatio:0.35,gapTolerance:6},
-          'Fourier Analysis':{minDistance:8}
+    const s = { primary: [], secondary: [], avoid: ['Ridge Detector'], params: {} };
+    const isThick = p.thick > 15;
+    const isDense = p.density > 15;
+
+    // Lógica dinámica: si las líneas son gruesas, los algoritmos de proyección pura fallan.
+    // Necesitamos algoritmos tolerantes a gaps o morfológicos.
+    if (p.imageType === 'TABLA_PANTALLA_PC' || p.imageType === 'TABLA_ANCHA_OSCURA') {
+      if (isThick) {
+        s.primary = ['Echo Radar', 'Line Enhancer'];
+        s.secondary = ['Cell Detector', 'Fourier Analysis', 'Profile Projection'];
+        s.params = {
+          'Echo Radar': { minCoverage: 0.30, minRunRatio: 0.35, gapTolerance: 8 },
+          'Fourier Analysis': { minDistance: 15 }
         };
-        break;
-      case 'TABLA_PANTALLA_PC':
-        s.primary=['Cell Detector','Profile Projection'];
-        s.secondary=['Echo Radar','Line Enhancer','Lattice Radar','Fourier Analysis'];
-        s.params={
-          'Echo Radar':{minCoverage:0.35,minRunRatio:0.40,gapTolerance:5},
-          'Fourier Analysis':{minDistance:12}
-        };
-        break;
-      case 'TABLA_ANCHA_OSCURA':
-      case 'TABLA_OSCURA_GRUESA':
-      case 'TABLA_OSCURA_FINA':
-        s.primary=['Cell Detector','Echo Radar'];
-        s.secondary=['Profile Projection','Fourier Analysis','Line Enhancer'];
-        s.params={'Echo Radar':{minCoverage:0.4,minRunRatio:0.4,gapTolerance:5}};
-        break;
-      case 'TABLA_DENSA_GRUESA':
-        s.primary=['Cell Detector','Profile Projection'];
-        s.secondary=['Echo Radar','Line Enhancer','Fourier Analysis'];
-        s.params={'Echo Radar':{minCoverage:0.5,minRunRatio:0.5,gapTolerance:4}};
-        break;
-      case 'TABLA_SIMPLE':
-        s.primary=['Cell Detector','Profile Projection'];
-        s.secondary=['Echo Radar','Line Enhancer','Lattice Radar','Fourier Analysis'];
-        s.params={};
-        break;
-      case 'FOTO_NATURAL':
-        s.primary=['Echo Radar','Profile Projection'];
-        s.secondary=['Fourier Analysis','Cell Detector'];
-        s.params={'Echo Radar':{minCoverage:0.45,minRunRatio:0.45,gapTolerance:4}};
-        break;
-      default:
-        s.primary=['Cell Detector','Echo Radar'];
-        s.secondary=['Profile Projection','Fourier Analysis','Line Enhancer'];
-        s.params={'Echo Radar':{minCoverage:0.4,minRunRatio:0.4,gapTolerance:5}};
+      } else {
+        s.primary = ['Cell Detector', 'Profile Projection'];
+        s.secondary = ['Echo Radar', 'Fourier Analysis', 'Line Enhancer'];
+        s.params = { 'Echo Radar': { minCoverage: 0.40, minRunRatio: 0.45, gapTolerance: 4 } };
+      }
+    } else if (isDense) {
+      s.primary = ['Cell Detector', 'Echo Radar'];
+      s.secondary = ['Fourier Analysis', 'Profile Projection'];
+      s.params = { 'Echo Radar': { minCoverage: 0.35, minRunRatio: 0.35, gapTolerance: 6 } };
+    } else {
+      s.primary = ['Cell Detector', 'Profile Projection'];
+      s.secondary = ['Echo Radar', 'Fourier Analysis', 'Lattice Radar'];
+      s.params = {};
     }
     return s;
   }

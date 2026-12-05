@@ -9,7 +9,7 @@ class LineValidator {
     this.profileType = 'DEFAULT';
     this.bin = null; this.w = 0; this.h = 0;
     this.rowSum = null; this.colSum = null;
-    this.inverted = false;
+    this.inverted = false; this._failLogCount = 0;
   }
 
   setProfile(imageType) {
@@ -187,14 +187,24 @@ class LineValidator {
   }
 
   passes(m) {
-    // Las verticales suelen tener más gaps por binarización de líneas gruesas
     const isVertical = (m.axis === 'v');
-    const reqCoverage = isVertical ? 0.35 : this.minCoverage;
-    const reqRunRatio = isVertical ? 0.40 : this.minRunRatio;
+    const reqCoverage = isVertical ? 0.30 : this.minCoverage;
+    const reqRunRatio = isVertical ? 0.35 : this.minRunRatio;
     
-    return m.coverage >= reqCoverage &&
-           m.runRatio >= reqRunRatio &&
-           m.segRatio >= this.minSegRatio;
+    const ok = m.coverage >= reqCoverage && m.runRatio >= reqRunRatio && m.segRatio >= this.minSegRatio;
+    
+    // Log de autopsia: si falla, decirnos por qué (limitado a 5 logs para no saturar)
+    if (!ok && !this._failLogCount) this._failLogCount = 0;
+    if (!ok && this._failLogCount < 5) {
+      const reason = [];
+      if (m.coverage < reqCoverage) reason.push('cov(' + m.coverage.toFixed(2) + '<' + reqCoverage + ')');
+      if (m.runRatio < reqRunRatio) reason.push('run(' + m.runRatio.toFixed(2) + '<' + reqRunRatio + ')');
+      if (m.segRatio < this.minSegRatio) reason.push('seg(' + m.segRatio.toFixed(2) + '<' + this.minSegRatio + ')');
+      logger.info('  [AUTOPSIA] Línea ' + m.axis + ' rechazada por: ' + reason.join(', '));
+      this._failLogCount++;
+    }
+    
+    return ok;
   }
 
   filterResult(result) {
