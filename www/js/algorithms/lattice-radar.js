@@ -26,7 +26,15 @@ class LatticeRadar {
     const lines=grid.map(g=>({x1:g.x,y1:y1,x2:g.x,y2:y2,angle:90,length:y2-y1}));
     const time=Date.now()-t0;
     logger.info('Lattice Radar completado en '+time+'ms. Lineas: '+lines.length);
-    return {algorithm:this.name,color:this.color,lines:lines,metrics:{totalLines:lines.length,executionTime:time,hBase:ys.length}};
+    const rawResult = {
+      algorithm: this.name,
+      color: this.color,
+      lines: lines,
+      metrics: { totalLines: lines.length }
+    };
+    const filtered = lineValidator.filterResult(rawResult);
+    filtered.metrics.executionTime = Date.now() - t0;
+    return filtered;
   }
   empty(t0){ return {algorithm:this.name,color:this.color,lines:[],metrics:{totalLines:0,executionTime:Date.now()-t0}}; }
   

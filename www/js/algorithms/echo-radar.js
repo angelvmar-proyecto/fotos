@@ -36,14 +36,15 @@ class EchoRadar {
     const time = Date.now() - t0;
     logger.info('  Grosor -> gruesas:' + thick + ' medias:' + medium + ' finas:' + thin);
     logger.info('Echo Radar completado en ' + time + 'ms. Lineas: ' + lines.length);
-    return {
-      algorithm: this.name, color: this.color, lines: lines,
-      metrics: {
-        totalLines: lines.length, executionTime: time,
-        thickLines: thick, mediumLines: medium, thinLines: thin,
-        avgCoverage: cov / n, avgRunRatio: rr / n, validated: true
-      }
+    const rawResult = {
+      algorithm: this.name,
+      color: this.color,
+      lines: lines,
+      metrics: { totalLines: lines.length }
     };
+    const filtered = lineValidator.filterResult(rawResult);
+    filtered.metrics.executionTime = Date.now() - t0;
+    return filtered;
   }
 
   group(cand, axis, w, h) {

@@ -74,10 +74,15 @@ class LineEnhancer {
     const time = Date.now() - t0;
     logger.info('Line Enhancer completado en ' + time + 'ms. Lineas: ' + lines.length + ' (H=' + hLines.length + ' V=' + vLines.length + ')');
     
-    return {
-      algorithm: this.name, color: this.color, lines: lines,
-      metrics: { totalLines: lines.length, executionTime: time, hLines: hLines.length, vLines: vLines.length }
+    const rawResult = {
+      algorithm: this.name,
+      color: this.color,
+      lines: lines,
+      metrics: { totalLines: lines.length }
     };
+    const filtered = lineValidator.filterResult(rawResult);
+    filtered.metrics.executionTime = Date.now() - t0;
+    return filtered;
   }
 
   extractLines(proj, len1, len2, angle, axis) {

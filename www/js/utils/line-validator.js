@@ -227,7 +227,7 @@ class LineValidator {
   }
 
   mergeCloseLines(lines, maxDistance) {
-    const threshold = maxDistance !== undefined ? maxDistance : Math.max(3, Math.round(this.thickness * 0.7));
+    const threshold = maxDistance !== undefined ? maxDistance : Math.max(10, Math.round(this.thickness * 1.0));
     if (lines.length < 2) return lines;
     
     const merged = [];
