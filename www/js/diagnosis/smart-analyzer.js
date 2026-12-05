@@ -166,7 +166,7 @@ class SmartAnalyzer {
         s.primary=['Cell Detector','Profile Projection'];
         s.secondary=['Echo Radar','Line Enhancer','Lattice Radar','Fourier Analysis'];
         s.params={
-          'Echo Radar':{minCoverage:0.55,minRunRatio:0.55,gapTolerance:3},
+          'Echo Radar':{minCoverage:0.35,minRunRatio:0.40,gapTolerance:5},
           'Fourier Analysis':{minDistance:12}
         };
         break;

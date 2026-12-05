@@ -13,7 +13,7 @@ class Preprocessor {
 
     let contrast = 1.0, bright = 0, reason = 'contraste nativo preservado';
 
-    if (type === 'TABLA_PANTALLA_PC') {
+    if (false && type === 'TABLA_PANTALLA_PC') { // DESACTIVADO: El gaussiano difumina y destruye verticales gruesas
       contrast = 1.0; bright = 0;
       reason = 'captura PC: NO se toca el contraste (lineas grises de medio contraste)';
     } else if (type.indexOf('OSCURA') >= 0) {
@@ -52,7 +52,7 @@ class Preprocessor {
     }
 
     // Filtro Anti-Moiré para PC (Gaussiano 3x3 muy suave)
-    if (type === 'TABLA_PANTALLA_PC') {
+    if (false && type === 'TABLA_PANTALLA_PC') { // DESACTIVADO: El gaussiano difumina y destruye verticales gruesas
       logger.info('  Aplicando filtro anti-moire (Gaussiano 3x3) para captura PC');
       const temp = new Uint8ClampedArray(data);
       const w = imageData.width, h = imageData.height;
