@@ -189,15 +189,22 @@ class LineValidator {
   passes(m) {
     const isVertical = (m.axis === 'v');
     
+    // Obtener grosor REAL del smart-analyzer (calculado correctamente)
+    // El grosor interno (this.thickness) solo mide bordes binarizados y es incorrecto
+    let realThickness = this.thickness;
+    if (typeof window !== 'undefined' && window.smartAnalyzer && window.smartAnalyzer.imageStats) {
+      realThickness = window.smartAnalyzer.imageStats.thick || this.thickness;
+    }
+    
     // Umbrales base
     let reqCoverage = isVertical ? 0.30 : this.minCoverage;
     let reqRunRatio = isVertical ? 0.35 : this.minRunRatio;
     let reqSegRatio = this.minSegRatio;
     
     // Para líneas gruesas (>15px), la binarización solo captura bordes.
-    // Relajamos los umbrales proporcionalmente al grosor detectado.
-    if (this.thickness > 15) {
-      const factor = Math.min(0.6, this.thickness / 50); // 0.3 a 0.6
+    // Relajamos los umbrales proporcionalmente al grosor REAL detectado.
+    if (realThickness > 15) {
+      const factor = Math.min(0.6, realThickness / 50); // 0.3 a 0.6
       reqCoverage = Math.min(reqCoverage, 0.30 + (1 - factor) * 0.20);
       reqRunRatio = Math.min(reqRunRatio, 0.30 + (1 - factor) * 0.25);
       reqSegRatio = Math.min(reqSegRatio, 0.40 + (1 - factor) * 0.20);
@@ -214,7 +221,7 @@ class LineValidator {
       if (m.coverage < reqCoverage) reason.push('cov(' + m.coverage.toFixed(2) + '<' + reqCoverage.toFixed(2) + ')');
       if (m.runRatio < reqRunRatio) reason.push('run(' + m.runRatio.toFixed(2) + '<' + reqRunRatio.toFixed(2) + ')');
       if (m.segRatio < reqSegRatio) reason.push('seg(' + m.segRatio.toFixed(2) + '<' + reqSegRatio.toFixed(2) + ')');
-      logger.info('  [AUTOPSIA] Línea ' + m.axis + ' rechazada por: ' + reason.join(', ') + ' (thickness=' + this.thickness + ')');
+      logger.info('  [AUTOPSIA] Línea ' + m.axis + ' rechazada por: ' + reason.join(', ') + ' (realThickness=' + realThickness + ')');
       this._failLogCount++;
     }
     
