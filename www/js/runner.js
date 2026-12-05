@@ -40,7 +40,7 @@ class AlgorithmRunner {
 
     logger.info("Evaluando " + name + " con 4 perfiles de preprocesamiento...");
     
-    var profiles = ['NATIVO', 'SAUVOLA', 'MORFOLOGICO', 'AGRESIVO'];
+    var profiles = ['CRUDO', 'NATIVO', 'SAUVOLA', 'MORFOLOGICO', 'AGRESIVO'];
     var bestResult = null;
     var bestScore = -1;
     var bestProfile = 'NATIVO';
