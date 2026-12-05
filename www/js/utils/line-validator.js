@@ -187,8 +187,13 @@ class LineValidator {
   }
 
   passes(m) {
-    return m.coverage >= this.minCoverage &&
-           m.runRatio >= this.minRunRatio &&
+    // Las verticales suelen tener más gaps por binarización de líneas gruesas
+    const isVertical = (m.axis === 'v');
+    const reqCoverage = isVertical ? 0.35 : this.minCoverage;
+    const reqRunRatio = isVertical ? 0.40 : this.minRunRatio;
+    
+    return m.coverage >= reqCoverage &&
+           m.runRatio >= reqRunRatio &&
            m.segRatio >= this.minSegRatio;
   }
 
