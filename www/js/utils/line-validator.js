@@ -188,19 +188,33 @@ class LineValidator {
 
   passes(m) {
     const isVertical = (m.axis === 'v');
-    const reqCoverage = isVertical ? 0.30 : this.minCoverage;
-    const reqRunRatio = isVertical ? 0.35 : this.minRunRatio;
     
-    const ok = m.coverage >= reqCoverage && m.runRatio >= reqRunRatio && m.segRatio >= this.minSegRatio;
+    // Umbrales base
+    let reqCoverage = isVertical ? 0.30 : this.minCoverage;
+    let reqRunRatio = isVertical ? 0.35 : this.minRunRatio;
+    let reqSegRatio = this.minSegRatio;
     
-    // Log de autopsia: si falla, decirnos por qué (limitado a 5 logs para no saturar)
+    // Para líneas gruesas (>15px), la binarización solo captura bordes.
+    // Relajamos los umbrales proporcionalmente al grosor detectado.
+    if (this.thickness > 15) {
+      const factor = Math.min(0.6, this.thickness / 50); // 0.3 a 0.6
+      reqCoverage = Math.min(reqCoverage, 0.30 + (1 - factor) * 0.20);
+      reqRunRatio = Math.min(reqRunRatio, 0.30 + (1 - factor) * 0.25);
+      reqSegRatio = Math.min(reqSegRatio, 0.40 + (1 - factor) * 0.20);
+    }
+    
+    const ok = m.coverage >= reqCoverage && 
+               m.runRatio >= reqRunRatio && 
+               m.segRatio >= reqSegRatio;
+    
+    // Log de autopsia (limitado)
     if (!ok && !this._failLogCount) this._failLogCount = 0;
     if (!ok && this._failLogCount < 5) {
       const reason = [];
-      if (m.coverage < reqCoverage) reason.push('cov(' + m.coverage.toFixed(2) + '<' + reqCoverage + ')');
-      if (m.runRatio < reqRunRatio) reason.push('run(' + m.runRatio.toFixed(2) + '<' + reqRunRatio + ')');
-      if (m.segRatio < this.minSegRatio) reason.push('seg(' + m.segRatio.toFixed(2) + '<' + this.minSegRatio + ')');
-      logger.info('  [AUTOPSIA] Línea ' + m.axis + ' rechazada por: ' + reason.join(', '));
+      if (m.coverage < reqCoverage) reason.push('cov(' + m.coverage.toFixed(2) + '<' + reqCoverage.toFixed(2) + ')');
+      if (m.runRatio < reqRunRatio) reason.push('run(' + m.runRatio.toFixed(2) + '<' + reqRunRatio.toFixed(2) + ')');
+      if (m.segRatio < reqSegRatio) reason.push('seg(' + m.segRatio.toFixed(2) + '<' + reqSegRatio.toFixed(2) + ')');
+      logger.info('  [AUTOPSIA] Línea ' + m.axis + ' rechazada por: ' + reason.join(', ') + ' (thickness=' + this.thickness + ')');
       this._failLogCount++;
     }
     
