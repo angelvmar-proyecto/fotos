@@ -42,7 +42,7 @@ class LineValidator {
     const thresholds = [
       meanGray - 30,  // Pasada 1: líneas fuertes/oscuras
       meanGray - 15,  // Pasada 2: líneas intermedias
-      meanGray - 5    // Pasada 3: líneas tenues/claras
+      meanGray        // Pasada 3: captura centro gris de líneas gruesas
     ];
 
     // Combinar resultados de las 3 pasadas
