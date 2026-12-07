@@ -38,28 +38,61 @@ class LineValidator {
     }
     const meanGray = gsum / (w * h);
 
-    // === MULTI-PASADA: 3 umbrales diferentes ===
-    const thresholds = [
-      meanGray - 30,  // Pasada 1: líneas fuertes/oscuras
-      meanGray - 15,  // Pasada 2: líneas intermedias
-      meanGray        // Pasada 3: captura centro gris de líneas gruesas
-    ];
-
-    // Combinar resultados de las 3 pasadas
-    const bin = new Uint8Array(w * h);
-    const rowSum = new Int32Array(h);
-    const colSum = new Int32Array(w);
+    // === BINARIZACIÓN ADAPTATIVA LOCAL (Summed Area Table) ===
+    // Cada píxel se compara con el promedio de su vecindad, no con el promedio global.
+    // Esto resuelve gradientes de iluminación y captura el centro de líneas gruesas.
     
-    for (let t = 0; t < thresholds.length; t++) {
-      const threshold = thresholds[t];
+    // 1. Calcular escala de grises y Summed Area Table (SAT)
+    const gray = new Float64Array(w * h);
+    const satW = w + 1, satH = h + 1;
+    const sat = new Float64Array(satW * satH);
+    
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const idx = (y * w + x) * 4;
+        gray[y * w + x] = 0.299 * data[idx] + 0.587 * data[idx+1] + 0.114 * data[idx+2];
+      }
+    }
+    
+    // Construir SAT: sat[y+1][x+1] = suma de todos los píxeles arriba-izquierda de (x,y)
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        sat[(y+1) * satW + (x+1)] = gray[y*w+x] 
+          + sat[y*satW + (x+1)] 
+          + sat[(y+1)*satW + x] 
+          - sat[y*satW + x];
+      }
+    }
+    
+    // 2. Binarización adaptativa con 3 offsets locales
+    const windowSize = 31; // ventana de vecindad (impar)
+    const halfWin = Math.floor(windowSize / 2);
+    const offsets = [30, 15, 5]; // offsets: fuerte, intermedio, tenue
+    
+    for (let t = 0; t < offsets.length; t++) {
+      const offset = offsets[t];
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
-          const idx = (y * w + x) * 4;
-          const v = 0.299 * data[idx] + 0.587 * data[idx+1] + 0.114 * data[idx+2];
-          if (v < threshold) {
-            bin[y * w + x] = 1;  // Marcar como línea
+          // Calcular promedio local usando SAT (O(1) por píxel)
+          const y0 = Math.max(0, y - halfWin);
+          const y1 = Math.min(h - 1, y + halfWin);
+          const x0 = Math.max(0, x - halfWin);
+          const x1 = Math.min(w - 1, x + halfWin);
+          
+          const sum = sat[(y1+1)*satW + (x1+1)] 
+                    - sat[y0*satW + (x1+1)] 
+                    - sat[(y1+1)*satW + x0] 
+                    + sat[y0*satW + x0];
+          const area = (y1 - y0 + 1) * (x1 - x0 + 1);
+          const localMean = sum / area;
+          
+          // Si el píxel es más oscuro que (promedio_local - offset), es línea
+          if (gray[y*w+x] < localMean - offset) {
+            bin[y*w+x] = 1;
           }
         }
+      }
+    }
       }
     }
 
@@ -107,9 +140,7 @@ class LineValidator {
       : 1;
     if (this.thickness < 1) this.thickness = 1;
 
-    logger.info('  Binarización multi-pasada (3 umbrales: ' + 
-      Math.round(thresholds[0]) + ', ' + Math.round(thresholds[1]) + ', ' + Math.round(thresholds[2]) + 
-      ') en ' + (Date.now() - this._startTime) + 'ms');
+    logger.info('  Binarización adaptativa local (ventana=' + windowSize + ', offsets=[' + offsets.join(',') + ']) en ' + (Date.now() - this._startTime) + 'ms');
     
     return this;
   }
