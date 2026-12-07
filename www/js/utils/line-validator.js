@@ -47,11 +47,11 @@ class LineValidator {
 
     // Combinar resultados de las 3 pasadas
     const bin = new Uint8Array(w * h);
+    const rowSum = new Int32Array(h);
+    const colSum = new Int32Array(w);
     
     for (let t = 0; t < thresholds.length; t++) {
       const threshold = thresholds[t];
-      
-      // Binarizar con este umbral
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
           const idx = (y * w + x) * 4;
@@ -63,9 +63,7 @@ class LineValidator {
       }
     }
 
-    // Calcular proyecciones
-    const rowSum = new Array(h).fill(0);
-    const colSum = new Array(w).fill(0);
+    // Calcular proyecciones finales
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         if (bin[y * w + x] === 1) {
@@ -81,6 +79,7 @@ class LineValidator {
     this.rowSum = rowSum;
     this.colSum = colSum;
     this.inverted = (gsum / (w * h)) < 110;
+    this._lastImage = imageData;
 
     // Calcular grosor promedio
     let totalThickness = 0, lineCount = 0;
@@ -112,90 +111,6 @@ class LineValidator {
       Math.round(thresholds[0]) + ', ' + Math.round(thresholds[1]) + ', ' + Math.round(thresholds[2]) + 
       ') en ' + (Date.now() - this._startTime) + 'ms');
     
-    return this;
-  }
-    const w = imageData.width, h = imageData.height;
-    
-    // Forzar reinicialización si falta algo o las dimensiones cambiaron
-    if (!this.bin || this._lastImage !== imageData || !this.rowSum || !this.colSum) {
-      const t0 = Date.now();
-      const d = imageData.data;
-
-      const bin = new Uint8Array(w * h);
-      const rowSum = new Int32Array(h), colSum = new Int32Array(w);
-      let gsum = 0;
-
-      // 1. Calcular media global
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          const idx = (y * w + x) * 4;
-          const v = 0.299 * d[idx] + 0.587 * d[idx+1] + 0.114 * d[idx+2];
-          gsum += v;
-        }
-      }
-      const meanGray = gsum / (w * h);
-      const threshold = meanGray - 15;
-      // 2. Binarizar con umbral adaptativo
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          const idx = (y * w + x) * 4;
-          const v = 0.299 * d[idx] + 0.587 * d[idx+1] + 0.114 * d[idx+2];
-          bin[y * w + x] = v < threshold ? 1 : 0;
-        }
-      }
-
-      
-      // Calcular grosor promedio de líneas (para umbral adaptativo de fusión)
-      let totalThickness = 0, lineCount = 0;
-      for (let y = 0; y < h; y++) {
-        let run = 0;
-        for (let x = 0; x < w; x++) {
-          if (bin[y * w + x]) { run++; }
-          else if (run > 2) { totalThickness += run; lineCount++; run = 0; }
-          else { run = 0; }
-        }
-        if (run > 2) { totalThickness += run; lineCount++; }
-      }
-      // Hacer lo mismo en vertical y promediar
-      let totalThicknessV = 0, lineCountV = 0;
-      for (let x = 0; x < w; x++) {
-        let run = 0;
-        for (let y = 0; y < h; y++) {
-          if (bin[y * w + x]) { run++; }
-          else if (run > 2) { totalThicknessV += run; lineCountV++; run = 0; }
-          else { run = 0; }
-        }
-        if (run > 2) { totalThicknessV += run; lineCountV++; }
-      }
-      this.thickness = lineCount + lineCountV > 0 
-        ? Math.round((totalThickness / Math.max(1, lineCount) + totalThicknessV / Math.max(1, lineCountV)) / 2)
-        : 1;
-      if (this.thickness < 1) this.thickness = 1;
-
-      // 2. Detección y corrección de inversión (fondo oscuro, líneas claras)
-      this.inverted = (gsum / (w * h)) < 110;
-      if (this.inverted) {
-        for (let i = 0; i < bin.length; i++) {
-          bin[i] = bin[i] === 1 ? 0 : 1;
-        }
-      }
-
-      this.bin = bin; this.w = w; this.h = h;
-      
-      // 3. Calcular proyecciones
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          if (bin[y * w + x] === 1) {
-            rowSum[y]++;
-            colSum[x]++;
-          }
-        }
-      }
-
-      this.rowSum = rowSum; this.colSum = colSum;
-      this._lastImage = imageData;
-    logger.info('  Evidencia lista (Umbral global simple' + (this.inverted ? ', invertido' : '') + ') en ' + (Date.now() - t0) + 'ms');
-    }
     return this;
   }
 
