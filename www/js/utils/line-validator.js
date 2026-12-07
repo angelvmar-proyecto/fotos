@@ -192,39 +192,24 @@ class LineValidator {
   passes(m) {
     const isVertical = (m.axis === 'v');
     
-    // Obtener grosor REAL del smart-analyzer (calculado correctamente)
-    // El grosor interno (this.thickness) solo mide bordes binarizados y es incorrecto
-    let realThickness = this.thickness;
-    if (typeof window !== 'undefined' && window.smartAnalyzer && window.smartAnalyzer.imageStats) {
-      realThickness = window.smartAnalyzer.imageStats.thick || this.thickness;
-    }
+    // Si el grosor es > 10px, son líneas gruesas (ej. captura de PC).
+    // Usamos umbrales más permisivos para no descartar líneas reales con pequeños huecos.
+    const isThick = this.thickness > 10;
     
-    // Umbrales base
-    let reqCoverage = isVertical ? 0.30 : this.minCoverage;
-    let reqRunRatio = isVertical ? 0.35 : this.minRunRatio;
-    let reqSegRatio = this.minSegRatio;
+    const reqCov = isThick ? 0.30 : (isVertical ? 0.35 : 0.45);
+    const reqRun = isThick ? 0.35 : (isVertical ? 0.40 : 0.50);
+    const reqSeg = isThick ? 0.40 : 0.50;
+
+    const ok = m.coverage >= reqCov && m.runRatio >= reqRun && m.segRatio >= reqSeg;
     
-    // Para líneas gruesas (>15px), la binarización solo captura bordes.
-    // Relajamos los umbrales proporcionalmente al grosor REAL detectado.
-    if (realThickness > 15) {
-      const factor = Math.min(0.6, realThickness / 50); // 0.3 a 0.6
-      reqCoverage = Math.min(reqCoverage, 0.30 + (1 - factor) * 0.20);
-      reqRunRatio = Math.min(reqRunRatio, 0.30 + (1 - factor) * 0.25);
-      reqSegRatio = Math.min(reqSegRatio, 0.40 + (1 - factor) * 0.20);
-    }
-    
-    const ok = m.coverage >= reqCoverage && 
-               m.runRatio >= reqRunRatio && 
-               m.segRatio >= reqSegRatio;
-    
-    // Log de autopsia (limitado)
+    // Log de autopsia (limitado a 3 para no saturar)
     if (!ok && !this._failLogCount) this._failLogCount = 0;
-    if (!ok && this._failLogCount < 5) {
+    if (!ok && this._failLogCount < 3) {
       const reason = [];
-      if (m.coverage < reqCoverage) reason.push('cov(' + m.coverage.toFixed(2) + '<' + reqCoverage.toFixed(2) + ')');
-      if (m.runRatio < reqRunRatio) reason.push('run(' + m.runRatio.toFixed(2) + '<' + reqRunRatio.toFixed(2) + ')');
-      if (m.segRatio < reqSegRatio) reason.push('seg(' + m.segRatio.toFixed(2) + '<' + reqSegRatio.toFixed(2) + ')');
-      logger.info('  [AUTOPSIA] Línea ' + m.axis + ' rechazada por: ' + reason.join(', ') + ' (realThickness=' + realThickness + ')');
+      if (m.coverage < reqCov) reason.push('cov(' + m.coverage.toFixed(2) + '<' + reqCov.toFixed(2) + ')');
+      if (m.runRatio < reqRun) reason.push('run(' + m.runRatio.toFixed(2) + '<' + reqRun.toFixed(2) + ')');
+      if (m.segRatio < reqSeg) reason.push('seg(' + m.segRatio.toFixed(2) + '<' + reqSeg.toFixed(2) + ')');
+      logger.info('  [AUTOPSIA] Línea ' + m.axis + ' rechazada: ' + reason.join(', ') + ' (thickness=' + this.thickness + ')');
       this._failLogCount++;
     }
     
