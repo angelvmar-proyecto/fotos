@@ -22,10 +22,98 @@ class LineValidator {
   }
 
   prepare(imageData) {
+    this._startTime = Date.now();
     if (!imageData || !imageData.data) {
       logger.error('  prepare: imageData inválido');
       return this;
     }
+    const w = imageData.width, h = imageData.height;
+    const data = imageData.data;
+
+    // Calcular brillo promedio
+    let gsum = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const v = 0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2];
+      gsum += v;
+    }
+    const meanGray = gsum / (w * h);
+
+    // === MULTI-PASADA: 3 umbrales diferentes ===
+    const thresholds = [
+      meanGray - 30,  // Pasada 1: líneas fuertes/oscuras
+      meanGray - 15,  // Pasada 2: líneas intermedias
+      meanGray - 5    // Pasada 3: líneas tenues/claras
+    ];
+
+    // Combinar resultados de las 3 pasadas
+    const bin = new Uint8Array(w * h);
+    
+    for (let t = 0; t < thresholds.length; t++) {
+      const threshold = thresholds[t];
+      
+      // Binarizar con este umbral
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const idx = (y * w + x) * 4;
+          const v = 0.299 * data[idx] + 0.587 * data[idx+1] + 0.114 * data[idx+2];
+          if (v < threshold) {
+            bin[y * w + x] = 1;  // Marcar como línea
+          }
+        }
+      }
+    }
+
+    // Calcular proyecciones
+    const rowSum = new Array(h).fill(0);
+    const colSum = new Array(w).fill(0);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (bin[y * w + x] === 1) {
+          rowSum[y]++;
+          colSum[x]++;
+        }
+      }
+    }
+
+    this.w = w;
+    this.h = h;
+    this.bin = bin;
+    this.rowSum = rowSum;
+    this.colSum = colSum;
+    this.inverted = (gsum / (w * h)) < 110;
+
+    // Calcular grosor promedio
+    let totalThickness = 0, lineCount = 0;
+    for (let y = 0; y < h; y++) {
+      let run = 0;
+      for (let x = 0; x < w; x++) {
+        if (bin[y * w + x]) { run++; }
+        else if (run > 2) { totalThickness += run; lineCount++; run = 0; }
+        else { run = 0; }
+      }
+      if (run > 2) { totalThickness += run; lineCount++; }
+    }
+    let totalThicknessV = 0, lineCountV = 0;
+    for (let x = 0; x < w; x++) {
+      let run = 0;
+      for (let y = 0; y < h; y++) {
+        if (bin[y * w + x]) { run++; }
+        else if (run > 2) { totalThicknessV += run; lineCountV++; run = 0; }
+        else { run = 0; }
+      }
+      if (run > 2) { totalThicknessV += run; lineCountV++; }
+    }
+    this.thickness = lineCount + lineCountV > 0 
+      ? Math.round((totalThickness / Math.max(1, lineCount) + totalThicknessV / Math.max(1, lineCountV)) / 2)
+      : 1;
+    if (this.thickness < 1) this.thickness = 1;
+
+    logger.info('  Binarización multi-pasada (3 umbrales: ' + 
+      Math.round(thresholds[0]) + ', ' + Math.round(thresholds[1]) + ', ' + Math.round(thresholds[2]) + 
+      ') en ' + (Date.now() - this._startTime) + 'ms');
+    
+    return this;
+  }
     const w = imageData.width, h = imageData.height;
     
     // Forzar reinicialización si falta algo o las dimensiones cambiaron
