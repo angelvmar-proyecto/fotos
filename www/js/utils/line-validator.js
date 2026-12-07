@@ -30,14 +30,6 @@ class LineValidator {
     const w = imageData.width, h = imageData.height;
     const data = imageData.data;
 
-    // Calcular brillo promedio
-    let gsum = 0;
-    for (let i = 0; i < data.length; i += 4) {
-      const v = 0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2];
-      gsum += v;
-    }
-    const meanGray = gsum / (w * h);
-
     // === BINARIZACIÓN ADAPTATIVA LOCAL (Summed Area Table) ===
     // Cada píxel se compara con el promedio de su vecindad, no con el promedio global.
     // Esto resuelve gradientes de iluminación y captura el centro de líneas gruesas.
@@ -69,6 +61,10 @@ class LineValidator {
     const halfWin = Math.floor(windowSize / 2);
     const offsets = [30, 15, 5]; // offsets: fuerte, intermedio, tenue
     
+    const bin = new Uint8Array(w * h);
+    const rowSum = new Int32Array(h);
+    const colSum = new Int32Array(w);
+
     for (let t = 0; t < offsets.length; t++) {
       const offset = offsets[t];
       for (let y = 0; y < h; y++) {
@@ -93,8 +89,6 @@ class LineValidator {
         }
       }
     }
-      }
-    }
 
     // Calcular proyecciones finales
     for (let y = 0; y < h; y++) {
@@ -111,6 +105,12 @@ class LineValidator {
     this.bin = bin;
     this.rowSum = rowSum;
     this.colSum = colSum;
+    
+    // Calcular brillo promedio para inverted
+    let gsum = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      gsum += 0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2];
+    }
     this.inverted = (gsum / (w * h)) < 110;
     this._lastImage = imageData;
 
