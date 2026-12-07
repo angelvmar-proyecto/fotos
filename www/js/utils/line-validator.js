@@ -191,14 +191,26 @@ class LineValidator {
 
   passes(m) {
     const isVertical = (m.axis === 'v');
-    
-    // Si el grosor es > 10px, son líneas gruesas (ej. captura de PC).
-    // Usamos umbrales más permisivos para no descartar líneas reales con pequeños huecos.
     const isThick = this.thickness > 10;
     
-    const reqCov = isThick ? 0.30 : (isVertical ? 0.35 : 0.45);
-    const reqRun = isThick ? 0.35 : (isVertical ? 0.40 : 0.50);
-    const reqSeg = isThick ? 0.40 : 0.50;
+    let reqCov, reqRun, reqSeg;
+    
+    if (isThick) {
+      // Líneas gruesas (>10px): capturas de PC con líneas de 31px
+      reqCov = 0.30;
+      reqRun = 0.35;
+      reqSeg = 0.40;
+    } else if (isVertical) {
+      // Líneas finas verticales: pueden ser tenues (ej. imagen_04_sep23)
+      reqCov = 0.35;
+      reqRun = 0.40;
+      reqSeg = 0.50;
+    } else {
+      // Líneas finas horizontales: mantener umbrales normales
+      reqCov = 0.45;
+      reqRun = 0.50;
+      reqSeg = 0.50;
+    }
 
     const ok = m.coverage >= reqCov && m.runRatio >= reqRun && m.segRatio >= reqSeg;
     
