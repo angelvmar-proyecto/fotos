@@ -13,7 +13,9 @@ class Preprocessor {
 
     let contrast = 1.0, bright = 0, reason = 'contraste nativo preservado';
 
-    else if (type.indexOf('OSCURA') >= 0) {
+    if (type === 'TABLA_PANTALLA_PC') {
+      contrast = 1.0; bright = 0; reason = 'sin ajustes de contraste (se aplicará escala de grises)';
+    } else if (type.indexOf('OSCURA') >= 0) {
       contrast = 1.25; bright = 12; reason = 'imagen oscura: recuperar contraste';
     } else if (type === 'TABLA_DENSA_FINA') {
       contrast = 1.05; bright = 0; reason = 'linea fina: realce minimo';
@@ -47,6 +49,8 @@ class Preprocessor {
       }
       logger.info('  TABLA_PANTALLA_PC: convertida a escala de grises para estabilizar binarización');
     }
+
+    
     
     // Ajuste de contraste/brillo
     if (contrast !== 1.0 || bright !== 0) {
