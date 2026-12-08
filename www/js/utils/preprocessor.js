@@ -1,3 +1,58 @@
+
+// === ALGORITMO UNIVERSAL DE DETECCIÓN DE COLORES (HSV) ===
+function hasRelevantColors(imageData) {
+  const data = imageData.data;
+  const sampleSize = Math.min(50000, Math.floor(data.length / 4));
+  let coloredPixels = 0;
+  
+  for (let i = 0; i < sampleSize * 4; i += 4) {
+    const r = data[i], g = data[i+1], b = data[i+2];
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const saturation = max === 0 ? 0 : (max - min) / max;
+    
+    // Umbral sensible: saturación > 20% y brillo > 40
+    if (saturation > 0.20 && max > 40) {
+      coloredPixels++;
+    }
+  }
+  
+  const colorRatio = coloredPixels / sampleSize;
+  if (typeof logger !== 'undefined') {
+    logger.info('  Análisis de colores: ' + coloredPixels + '/' + sampleSize + ' píxeles saturados (' + (colorRatio * 100).toFixed(2) + '%)');
+  }
+  
+  // Activar si más del 1% de la muestra tiene color
+  return colorRatio > 0.01;
+}
+
+function generateColorMask(imageData) {
+  const data = imageData.data;
+  const w = imageData.width;
+  const h = imageData.height;
+  const mask = new Uint8Array(w * h);
+  let maskPixels = 0;
+  
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i], g = data[i+1], b = data[i+2];
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const saturation = max === 0 ? 0 : (max - min) / max;
+    const value = max;
+    
+    // Umbral de máscara: saturación > 15% y brillo > 30
+    if (saturation > 0.15 && value > 30) {
+      mask[i / 4] = 1;
+      maskPixels++;
+    }
+  }
+  
+  if (typeof logger !== 'undefined') {
+    logger.info('  Máscara de color generada: ' + maskPixels + ' píxeles marcados');
+  }
+  return mask;
+}
+
 class Preprocessor {
   constructor() { this.lastMetrics = {}; }
 
@@ -12,6 +67,16 @@ class Preprocessor {
     const thick = profile ? parseFloat(profile.avgLineThickness) || 1 : 1;
 
     let contrast = 1.0, bright = 0, reason = 'contraste nativo preservado';
+
+    // === DETECCIÓN AUTOMÁTICA DE COLORES ===
+    const hasColors = hasRelevantColors(imageData);
+    let colorMask = null;
+    
+    if (hasColors) {
+      colorMask = generateColorMask(imageData);
+    } else {
+      if (typeof logger !== 'undefined') logger.info('  Detección de colores: no se detectaron colores relevantes (imagen monocromática o gris)');
+    }
 
     // === ALGORITMO DE COLOR 1: Realce de Contraste Local (Solo para PC) ===
     if (type === 'TABLA_PANTALLA_PC') {
