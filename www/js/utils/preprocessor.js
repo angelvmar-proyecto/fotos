@@ -13,9 +13,15 @@ class Preprocessor {
 
     let contrast = 1.0, bright = 0, reason = 'contraste nativo preservado';
 
-    if (false && type === 'TABLA_PANTALLA_PC') { // DESACTIVADO: El gaussiano difumina y destruye verticales gruesas
-      contrast = 1.0; bright = 0;
-      reason = 'captura PC: NO se toca el contraste (lineas grises de medio contraste)';
+    if (type === 'TABLA_PANTALLA_PC') {
+      // Convertir a escala de grises para eliminar problemas de color/tinte en capturas PC
+      for (let i = 0; i < data.length; i += 4) {
+        const gray = 0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2];
+        data[i] = gray;     // R
+        data[i+1] = gray;   // G
+        data[i+2] = gray;   // B
+      }
+      logger.info('  TABLA_PANTALLA_PC: convertida a escala de grises para estabilizar binarización');
     } else if (type.indexOf('OSCURA') >= 0) {
       contrast = 1.25; bright = 12; reason = 'imagen oscura: recuperar contraste';
     } else if (type === 'TABLA_DENSA_FINA') {
