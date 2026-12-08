@@ -1,3 +1,38 @@
+
+// === ALGORITMO 2: DELTA L (Diferencia de Luminancia Local) ===
+// Detecta bordes basándose en el contraste con vecinos, no en brillo absoluto.
+// Ideal para líneas grises tenues sobre fondo grisáceo (PC).
+function applyDeltaL(data, w, h, bin, threshold = 10) {
+  let added = 0;
+  // Recorremos evitando el borde de 1px para simplificar vecinos
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      if (bin[y * w + x] === 1) continue; // Ya es línea, saltar
+
+      const idx = (y * w + x) * 4;
+      const currentL = 0.299 * data[idx] + 0.587 * data[idx+1] + 0.114 * data[idx+2];
+
+      // Promedio de luminancia de los 8 vecinos
+      let sumL = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (dx === 0 && dy === 0) continue;
+          const nIdx = ((y + dy) * w + (x + dx)) * 4;
+          sumL += 0.299 * data[nIdx] + 0.587 * data[nIdx+1] + 0.114 * data[nIdx+2];
+        }
+      }
+      const avgNeighborL = sumL / 8;
+
+      // Si la diferencia de luminancia supera el umbral, es un borde real
+      if (Math.abs(currentL - avgNeighborL) > threshold) {
+        bin[y * w + x] = 1;
+        added++;
+      }
+    }
+  }
+  return added;
+}
+
 class LineValidator {
   constructor() {
     this.minCoverage = 0.50;
@@ -63,7 +98,18 @@ class LineValidator {
       }
     }
 
-    // Calcular proyecciones finales
+    
+    // === APLICAR DELTA L SOLO PARA TABLA_PANTALLA_PC ===
+    // Se activa solo si el perfil indica PC, garantizando 0 impacto en otras imágenes
+    if (this._lastImage && this._lastImage.profile && this._lastImage.profile.imageType === 'TABLA_PANTALLA_PC') {
+      const tDelta = Date.now();
+      const addedPixels = applyDeltaL(data, w, h, bin, 10); // Umbral 10 (ganador de la simulación)
+      if (addedPixels > 0 && typeof logger !== 'undefined') {
+        logger.info('  DeltaL (PC): ' + addedPixels + ' píxeles de borde local agregados en ' + (Date.now() - tDelta) + 'ms');
+      }
+    }
+
+// Calcular proyecciones finales
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         if (bin[y * w + x] === 1) {
