@@ -30,6 +30,14 @@ class LineValidator {
     const w = imageData.width, h = imageData.height;
     const data = imageData.data;
 
+    // Calcular brillo promedio
+    let gsum = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const v = 0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2];
+      gsum += v;
+    }
+    const meanGray = gsum / (w * h);
+
     // === MULTI-PASADA: 3 umbrales diferentes ===
     const thresholds = [
       meanGray - 30,  // Pasada 1: líneas fuertes/oscuras
@@ -42,26 +50,14 @@ class LineValidator {
     const rowSum = new Int32Array(h);
     const colSum = new Int32Array(w);
 
-    for (let t = 0; t < offsets.length; t++) {
-      const offset = offsets[t];
+    for (let t = 0; t < thresholds.length; t++) {
+      const threshold = thresholds[t];
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
-          // Calcular promedio local usando SAT (O(1) por píxel)
-          const y0 = Math.max(0, y - halfWin);
-          const y1 = Math.min(h - 1, y + halfWin);
-          const x0 = Math.max(0, x - halfWin);
-          const x1 = Math.min(w - 1, x + halfWin);
-          
-          const sum = sat[(y1+1)*satW + (x1+1)] 
-                    - sat[y0*satW + (x1+1)] 
-                    - sat[(y1+1)*satW + x0] 
-                    + sat[y0*satW + x0];
-          const area = (y1 - y0 + 1) * (x1 - x0 + 1);
-          const localMean = sum / area;
-          
-          // Si el píxel es más oscuro que (promedio_local - offset), es línea
-          if (gray[y*w+x] < localMean - offset) {
-            bin[y*w+x] = 1;
+          const idx = (y * w + x) * 4;
+          const v = 0.299 * data[idx] + 0.587 * data[idx+1] + 0.114 * data[idx+2];
+          if (v < threshold) {
+            bin[y * w + x] = 1;
           }
         }
       }
@@ -82,12 +78,6 @@ class LineValidator {
     this.bin = bin;
     this.rowSum = rowSum;
     this.colSum = colSum;
-    
-    // Calcular brillo promedio para inverted
-    let gsum = 0;
-    for (let i = 0; i < data.length; i += 4) {
-      gsum += 0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2];
-    }
     this.inverted = (gsum / (w * h)) < 110;
     this._lastImage = imageData;
 
@@ -117,7 +107,9 @@ class LineValidator {
       : 1;
     if (this.thickness < 1) this.thickness = 1;
 
-    logger.info('  Binarización multi-pasada (3 umbrales: ' + Math.round(thresholds[0]) + ', ' + Math.round(thresholds[1]) + ', ' + Math.round(thresholds[2]) + ') en ' + (Date.now() - this._startTime) + 'ms');
+    logger.info('  Binarización multi-pasada (3 umbrales: ' + 
+      Math.round(thresholds[0]) + ', ' + Math.round(thresholds[1]) + ', ' + Math.round(thresholds[2]) + 
+      ') en ' + (Date.now() - this._startTime) + 'ms');
     
     return this;
   }
