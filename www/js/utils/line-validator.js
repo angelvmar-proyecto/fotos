@@ -21,7 +21,7 @@ class LineValidator {
     this.bin = null; this.rowSum = null; this.colSum = null;
   }
 
-  prepare(imageData) {
+  prepare(imageData, colorMask = null) {
     this._startTime = Date.now();
     if (!imageData || !imageData.data) {
       logger.error('  prepare: imageData inválido');
@@ -101,6 +101,18 @@ class LineValidator {
         else { run = 0; }
       }
       if (run > 2) { totalThicknessV += run; lineCountV++; }
+    }
+
+    // === INTEGRACIÓN CON MÁSCARA DE COLOR ===
+    if (colorMask) {
+      let colorPixels = 0;
+      for (let i = 0; i < bin.length; i++) {
+        if (colorMask[i] === 1) {
+          bin[i] = 1;
+          colorPixels++;
+        }
+      }
+      logger.info('  Máscara de color combinada: ' + colorPixels + ' píxeles de color agregados');
     }
     this.thickness = lineCount + lineCountV > 0 
       ? Math.round((totalThickness / Math.max(1, lineCount) + totalThicknessV / Math.max(1, lineCountV)) / 2)
