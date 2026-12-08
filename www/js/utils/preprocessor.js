@@ -13,6 +13,50 @@ class Preprocessor {
 
     let contrast = 1.0, bright = 0, reason = 'contraste nativo preservado';
 
+    // === ALGORITMO DE COLOR 1: Realce de Contraste Local (Solo para PC) ===
+    if (type === 'TABLA_PANTALLA_PC') {
+      const data = new Uint8ClampedArray(imageData.data);
+      const w = imageData.width, h = imageData.height;
+      const radius = 7; // Ventana de 15x15 (radio 7)
+      
+      // Pre-calcular suma para ventana rápida (optimización básica)
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const idx = (y * w + x) * 4;
+          
+          // Calcular brillo del píxel actual
+          const currentGray = 0.299 * data[idx] + 0.587 * data[idx+1] + 0.114 * data[idx+2];
+          
+          // Calcular promedio local
+          let sum = 0, count = 0;
+          for (let dy = -radius; dy <= radius; dy++) {
+            const ny = y + dy;
+            if (ny < 0 || ny >= h) continue;
+            for (let dx = -radius; dx <= radius; dx++) {
+              const nx = x + dx;
+              if (nx < 0 || nx >= w) continue;
+              const nIdx = (ny * w + nx) * 4;
+              sum += 0.299 * data[nIdx] + 0.587 * data[nIdx+1] + 0.114 * data[nIdx+2];
+              count++;
+            }
+          }
+          const localMean = sum / count;
+          
+          // Realce de contraste local: empujar lejos del promedio local
+          // Factor 1.8: hace que las líneas grises se oscurezcan y el fondo se aclare
+          const enhanced = localMean + (currentGray - localMean) * 1.8;
+          
+          data[idx] = enhanced < 0 ? 0 : (enhanced > 255 ? 255 : enhanced);
+          data[idx+1] = data[idx];
+          data[idx+2] = data[idx];
+        }
+      }
+      
+      // Reemplazar los datos de la imagen con la versión realzada
+      imageData = new ImageData(data, w, h);
+      reason = 'realce de contraste local aplicado para líneas grises';
+    }
+
     if (type.indexOf('OSCURA') >= 0) {
       contrast = 1.25; bright = 12; reason = 'imagen oscura: recuperar contraste';
     } else if (type === 'TABLA_DENSA_FINA') {
