@@ -30,37 +30,14 @@ class LineValidator {
     const w = imageData.width, h = imageData.height;
     const data = imageData.data;
 
-    // === BINARIZACIÓN ADAPTATIVA LOCAL (Summed Area Table) ===
-    // Cada píxel se compara con el promedio de su vecindad, no con el promedio global.
-    // Esto resuelve gradientes de iluminación y captura el centro de líneas gruesas.
-    
-    // 1. Calcular escala de grises y Summed Area Table (SAT)
-    const gray = new Float64Array(w * h);
-    const satW = w + 1, satH = h + 1;
-    const sat = new Float64Array(satW * satH);
-    
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const idx = (y * w + x) * 4;
-        gray[y * w + x] = 0.299 * data[idx] + 0.587 * data[idx+1] + 0.114 * data[idx+2];
-      }
-    }
-    
-    // Construir SAT: sat[y+1][x+1] = suma de todos los píxeles arriba-izquierda de (x,y)
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        sat[(y+1) * satW + (x+1)] = gray[y*w+x] 
-          + sat[y*satW + (x+1)] 
-          + sat[(y+1)*satW + x] 
-          - sat[y*satW + x];
-      }
-    }
-    
-    // 2. Binarización adaptativa con 3 offsets locales
-    const windowSize = 15; // ventana de vecindad (impar)
-    const halfWin = Math.floor(windowSize / 2);
-    const offsets = [30, 15, 5]; // offsets: fuerte, intermedio, tenue
-    
+    // === MULTI-PASADA: 3 umbrales diferentes ===
+    const thresholds = [
+      meanGray - 30,  // Pasada 1: líneas fuertes/oscuras
+      meanGray - 15,  // Pasada 2: líneas intermedias
+      meanGray - 5    // Pasada 3: líneas tenues/claras
+    ];
+
+    // Combinar resultados de las 3 pasadas
     const bin = new Uint8Array(w * h);
     const rowSum = new Int32Array(h);
     const colSum = new Int32Array(w);
@@ -140,7 +117,7 @@ class LineValidator {
       : 1;
     if (this.thickness < 1) this.thickness = 1;
 
-    logger.info('  Binarización adaptativa local (ventana=' + windowSize + ', offsets=[' + offsets.join(',') + ']) en ' + (Date.now() - this._startTime) + 'ms');
+    logger.info('  Binarización multi-pasada (3 umbrales: ' + Math.round(thresholds[0]) + ', ' + Math.round(thresholds[1]) + ', ' + Math.round(thresholds[2]) + ') en ' + (Date.now() - this._startTime) + 'ms');
     
     return this;
   }
