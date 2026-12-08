@@ -57,7 +57,7 @@ class LineValidator {
     }
     
     // 2. Binarización adaptativa con 3 offsets locales
-    const windowSize = 31; // ventana de vecindad (impar)
+    const windowSize = 15; // ventana de vecindad (impar)
     const halfWin = Math.floor(windowSize / 2);
     const offsets = [30, 15, 5]; // offsets: fuerte, intermedio, tenue
     
