@@ -92,6 +92,8 @@ button:disabled{background:#555;}
 <script src="js/algorithms/morphological.js"></script>
 <script src="js/algorithms/radar-matcher.js"></script>
 <script src="js/algorithms/echo-radar.js"></script>
+    <script src="js/algorithms/echo-radar-hough.js"></script>
+    <script src="js/algorithms/echo-radar-gradient-ransac.js"></script>
 <script src="js/algorithms/lattice-radar.js"></script>
 <script src="js/algorithms/fourier.js"></script>
   <script src="js/algorithms/ridge-detector.js"></script>
@@ -137,7 +139,7 @@ function initApp(){
     runner=new AlgorithmRunner();
     selector=new AdaptiveDiagnosis();
     smartAnalyzer=new SmartAnalyzer();
-    algorithmInstances={profile:new ProfileProjection(),morph:new Morphological(),radar:new RadarMatcher(),echo:new EchoRadar(),lattice:new LatticeRadar(),fourier:new FourierAnalysis(),ridge:new RidgeDetector(),enhancer:new LineEnhancer()};
+    algorithmInstances={profile:new ProfileProjection(),morph:new Morphological(),radar:new RadarMatcher(),echo:new EchoRadar(),echoHough:new EchoRadarHough(),echoRansac:new EchoRadarGradientRansac(),lattice:new LatticeRadar(),fourier:new FourierAnalysis(),ridge:new RidgeDetector(),enhancer:new LineEnhancer()};
     Object.values(algorithmInstances).forEach(function(a){runner.registerAlgorithm(a);});
     document.getElementById('imageInput').addEventListener('change',handleImageLoad);
     resetTuning();
