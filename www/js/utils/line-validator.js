@@ -75,7 +75,7 @@ class LineValidator {
 
     // === MULTI-PASADA: 3 umbrales diferentes ===
     const thresholds = modoLuz
-      ? [meanGray + 10, meanGray + 15, meanGray + 20]   // Modo luz: umbrales dinámicos sobre el promedio
+      ? [200, 215, 230]   // Modo luz: umbrales fijos para gaps blancos
       : [meanGray - 30, meanGray - 15, meanGray - 5]; // Modo oscuro: busca oscuros
 
     // Combinar resultados de las 3 pasadas
