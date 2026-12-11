@@ -250,17 +250,24 @@ class CanvasManager {
     
     layer.drawFn(ctx);
     
-    exportCanvas.toBlob((blob) => {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${name.replace(/\s+/g, '_')}.png`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      logger.info(`Exportado: ${name}.png`);
-    }, 'image/png');
+    const dataURL = exportCanvas.toDataURL('image/png');
+    const filename = `${name.replace(/\s+/g, '_')}.png`;
+    
+    if (navigator.share) {
+      fetch(dataURL)
+        .then(res => res.blob())
+        .then(blob => {
+          const file = new File([blob], filename, { type: 'image/png' });
+          navigator.share({ files: [file], title: `Capa: ${name}` })
+            .then(() => logger.info(`Compartido: ${name}`))
+            .catch(() => window.open(dataURL, '_blank'));
+        })
+        .catch(() => window.open(dataURL, '_blank'));
+    } else {
+      window.open(dataURL, '_blank');
+    }
+    
+    logger.info(`Capa exportada: ${name}`);
   }
   
   render() {
