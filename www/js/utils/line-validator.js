@@ -245,13 +245,18 @@ class LineValidator {
     return { coverage: hits/(n+1), runRatio: best/(n+1), segRatio: 1, consecutive: 1, end: 0, drift: 0, axis: 'd' };
   }
 
-  passes(m) {
+  passes(m, modoLuz = false) {
     const isVertical = (m.axis === 'v');
     const isThick = this.thickness > 10;
     
     let reqCov, reqRun, reqSeg;
     
-    if (isThick) {
+    if (modoLuz) {
+      // Modo luz: gaps blancos entre celdas (más anchos, interrumpidos por texto)
+      reqCov = 0.20;  // Más permisivo: el texto interrumpe el blanco
+      reqRun = 0.15;  // Muy permisivo: los gaps tienen texto dentro
+      reqSeg = 0.50;  // Más estricto: debe ser consistente en segmentos
+    } else if (isThick) {
       // Líneas gruesas (>10px): capturas de PC con líneas de 31px
       reqCov = 0.30;
       reqRun = 0.35;
