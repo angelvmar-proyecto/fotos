@@ -253,21 +253,19 @@ class CanvasManager {
     const dataURL = exportCanvas.toDataURL('image/png');
     const filename = `${name.replace(/\s+/g, '_')}.png`;
     
-    if (navigator.share) {
-      fetch(dataURL)
-        .then(res => res.blob())
-        .then(blob => {
-          const file = new File([blob], filename, { type: 'image/png' });
-          navigator.share({ files: [file], title: `Capa: ${name}` })
-            .then(() => logger.info(`Compartido: ${name}`))
-            .catch(() => window.open(dataURL, '_blank'));
-        })
-        .catch(() => window.open(dataURL, '_blank'));
-    } else {
-      window.open(dataURL, '_blank');
-    }
+    // Método clásico con <a> download (funciona en Android WebView)
+    const a = document.createElement('a');
+    a.href = dataURL;
+    a.download = filename;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
     
-    logger.info(`Capa exportada: ${name}`);
+    // Limpiar después de un momento
+    setTimeout(() => {
+      document.body.removeChild(a);
+      logger.info(`Capa exportada: ${name}`);
+    }, 100);
   }
   
   render() {
