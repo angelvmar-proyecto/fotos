@@ -234,38 +234,53 @@ class CanvasManager {
   exportLayer(name) {
     const layer = this.layers.get(name);
     if (!layer) {
-      logger.error(`Capa ${name} no encontrada`);
+      logger.error('Capa ' + name + ' no encontrada');
       return;
     }
-    
-    logger.info(`Exportando capa: ${name}`);
-    
+    logger.info('Exportando capa: ' + name);
+
     const exportCanvas = document.createElement('canvas');
     exportCanvas.width = this.imgWidth;
     exportCanvas.height = this.imgHeight;
     const ctx = exportCanvas.getContext('2d');
-    
+
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
-    
     layer.drawFn(ctx);
-    
+
     const dataURL = exportCanvas.toDataURL('image/png');
-    const filename = `${name.replace(/\s+/g, '_')}.png`;
-    
-    // Método clásico con <a> download (funciona en Android WebView)
-    const a = document.createElement('a');
-    a.href = dataURL;
-    a.download = filename;
-    a.style.display = 'none';
-    document.body.appendChild(a);
-    a.click();
-    
-    // Limpiar después de un momento
-    setTimeout(() => {
-      document.body.removeChild(a);
-      logger.info(`Capa exportada: ${name}`);
-    }, 100);
+
+    // Crear modal con la imagen (funciona en Android WebView)
+    const modal = document.createElement('div');
+    modal.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.9);z-index:9999;display:flex;align-items:center;justify-content:center;flex-direction:column;';
+
+    const img = document.createElement('img');
+    img.src = dataURL;
+    img.style.cssText = 'max-width:90%;max-height:80%;border:2px solid #fff;';
+
+    const title = document.createElement('div');
+    title.textContent = name + ' - Mantén presionado para guardar/compartir';
+    title.style.cssText = 'color:#fff;margin:20px;font-size:16px;text-align:center;';
+
+    const closeBtn = document.createElement('button');
+    closeBtn.textContent = 'X Cerrar';
+    closeBtn.style.cssText = 'margin-top:20px;padding:10px 20px;font-size:16px;background:#2196F3;color:#fff;border:none;border-radius:5px;cursor:pointer;';
+    closeBtn.onclick = function() {
+      document.body.removeChild(modal);
+      logger.info('Capa exportada: ' + name);
+    };
+
+    modal.appendChild(title);
+    modal.appendChild(img);
+    modal.appendChild(closeBtn);
+    modal.onclick = function(e) {
+      if (e.target === modal) {
+        document.body.removeChild(modal);
+        logger.info('Capa exportada: ' + name);
+      }
+    };
+
+    document.body.appendChild(modal);
   }
   
   render() {
