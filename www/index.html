@@ -59,8 +59,7 @@ button:disabled{background:#555;}
 <div class="checkbox-item"><div><input type="checkbox" id="algo_echoHough" value="Echo Radar + Hough" checked><span class="color-dot" style="background:#FF6B6B;"></span><label for="algo_echoHough">Echo Radar + Hough</label></div><button class="btn-optimize" onclick="optimizeAlgorithm('echoHough')">🔧</button></div>
 <div class="checkbox-item"><div><input type="checkbox" id="algo_echoRansac" value="Echo Radar + Gradient + RANSAC" checked><span class="color-dot" style="background:#4ECDC4;"></span><label for="algo_echoRansac">Echo Radar + Gradient + RANSAC</label></div><button class="btn-optimize" onclick="optimizeAlgorithm('echoRansac')">🔧</button></div>
 <div class="checkbox-item"><div><input type="checkbox" id="algo_echoLuz" value="Echo Radar (Luz)" checked><span class="color-dot" style="background:#FF00FF;"></span><label for="algo_echoLuz">Echo Radar (Luz)</label></div><button class="btn-optimize" onclick="optimizeAlgorithm('echoLuz')">🔧</button></div>
-<div class="checkbox-item"><div><input type="checkbox" id="algo_lattice" value="Lattice Radar" checked><span class="color-dot" style="background:#FF1493;"></span><label for="algo_lattice">Lattice Radar (complemento)</label></div><button class="btn-optimize" onclick="optimizeAlgorithm('lattice')">🔧</button></div>
-<div class="checkbox-item"><div><input type="checkbox" id="algo_fourier" value="Fourier Analysis" checked><span class="color-dot" style="background:#FFA500;"></span><label for="algo_fourier">Fourier Analysis</label></div><button class="btn-optimize" onclick="optimizeAlgorithm('fourier')">🔧</button></div>
+<div class="checkbox-item"><div><input type="checkbox" id="algo_echoFusion" value="Echo Radar Fusion" checked><span class="color-dot" style="background:#9B59B6;"></span><label for="algo_echoFusion">Echo Radar Fusion</label></div><button class="btn-optimize" onclick="optimizeAlgorithm('echoFusion')">🔧</button></div>
 <div class="checkbox-item"><div><input type="checkbox" id="algo_enhancer" value="Line Enhancer" checked><span class="color-dot" style="background:#00FFFF;"></span><label for="algo_enhancer">Line Enhancer (Lineas tenues)</label></div><button class="btn-optimize" onclick="optimizeAlgorithm('enhancer')">🔧</button></div>
 <br>
 <button onclick="selectAll()">✅ Todos</button>
@@ -98,6 +97,7 @@ button:disabled{background:#555;}
     <script src="js/algorithms/echo-radar-hough.js"></script>
     <script src="js/algorithms/echo-radar-gradient-ransac.js"></script>
     <script src="js/algorithms/echo-radar-luz.js"></script>
+    <script src="js/algorithms/echo-radar-fusion.js"></script>
 <script src="js/algorithms/lattice-radar.js"></script>
 <script src="js/algorithms/fourier.js"></script>
   <script src="js/algorithms/ridge-detector.js"></script>
@@ -143,7 +143,7 @@ function initApp(){
     runner=new AlgorithmRunner();
     selector=new AdaptiveDiagnosis();
     smartAnalyzer=new SmartAnalyzer();
-    algorithmInstances={profile:new ProfileProjection(),morph:new Morphological(),radar:new RadarMatcher(),echo:new EchoRadar(),echoHough:new EchoRadarHough(),echoRansac:new EchoRadarGradientRansac(),echoLuz:new EchoRadarLuz(),lattice:new LatticeRadar(),fourier:new FourierAnalysis(),ridge:new RidgeDetector(),enhancer:new LineEnhancer()};
+    algorithmInstances={profile:new ProfileProjection(),radar:new RadarMatcher(),echo:new EchoRadar(),echoHough:new EchoRadarHough(),echoRansac:new EchoRadarGradientRansac(),echoLuz:new EchoRadarLuz(),echoFusion:new EchoRadarFusion(),enhancer:new LineEnhancer()};
     Object.values(algorithmInstances).forEach(function(a){runner.registerAlgorithm(a);});
     document.getElementById('imageInput').addEventListener('change',handleImageLoad);
     resetTuning();
