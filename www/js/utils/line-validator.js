@@ -74,20 +74,16 @@ class LineValidator {
     const meanGray = gsum / (w * h);
 
     // === MULTI-PASADA: 3 umbrales diferentes ===
-    // Calcular percentiles para modo luz
     let thresholds;
     if (modoLuz) {
-      // Modo luz: buscar píxeles significativamente más claros que el promedio
-      // Usar percentil 70, 80, 90 de la distribución de brillos
-      const brightness = new Float32Array(w * h);
-      for (let i = 0, j = 0; i < data.length; i += 4, j++) {
-        brightness[j] = 0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2];
-      }
-      brightness.sort();
-      const p70 = brightness[Math.floor(w * h * 0.70)];
-      const p80 = brightness[Math.floor(w * h * 0.80)];
-      const p90 = brightness[Math.floor(w * h * 0.90)];
-      thresholds = [p70, p80, p90];
+      // Modo luz: buscar píxeles en el rango superior (cerca de 255)
+      // Usar distancia desde el promedio hasta el blanco
+      const range = 255 - meanGray;
+      thresholds = [
+        Math.min(255, meanGray + range * 0.3),  // 30% del camino al blanco
+        Math.min(255, meanGray + range * 0.5),  // 50% del camino al blanco
+        Math.min(255, meanGray + range * 0.7)   // 70% del camino al blanco
+      ];
     } else {
       // Modo oscuro: umbrales tradicionales
       thresholds = [meanGray - 30, meanGray - 15, meanGray - 5];
