@@ -249,40 +249,34 @@ class CanvasManager {
     layer.drawFn(ctx);
 
     const dataURL = exportCanvas.toDataURL('image/png');
-
-    // Crear modal con la imagen (funciona en Android WebView)
-    const modal = document.createElement('div');
-    modal.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.9);z-index:9999;display:flex;align-items:center;justify-content:center;flex-direction:column;';
-
+    
+    // Reemplazar temporalmente el canvas con la imagen exportada
+    const originalDisplay = this.canvas.style.display;
+    const originalParent = this.canvas.parentElement;
+    
+    const imgContainer = document.createElement('div');
+    imgContainer.id = 'export-overlay';
+    imgContainer.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:#000;z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;';
+    
     const img = document.createElement('img');
     img.src = dataURL;
-    img.style.cssText = 'max-width:90%;max-height:80%;border:2px solid #fff;';
-
-    const title = document.createElement('div');
-    title.textContent = name + ' - Mantén presionado para guardar/compartir';
-    title.style.cssText = 'color:#fff;margin:20px;font-size:16px;text-align:center;';
-
-    const closeBtn = document.createElement('button');
-    closeBtn.textContent = 'X Cerrar';
-    closeBtn.style.cssText = 'margin-top:20px;padding:10px 20px;font-size:16px;background:#2196F3;color:#fff;border:none;border-radius:5px;cursor:pointer;';
-    closeBtn.onclick = function() {
-      document.body.removeChild(modal);
+    img.style.cssText = 'max-width:95%;max-height:85%;border:3px solid #2196F3;';
+    
+    const info = document.createElement('div');
+    info.textContent = name + ' - Toca para volver';
+    info.style.cssText = 'color:#fff;margin:15px;font-size:18px;';
+    
+    imgContainer.appendChild(img);
+    imgContainer.appendChild(info);
+    imgContainer.onclick = function() {
+      document.body.removeChild(imgContainer);
       logger.info('Capa exportada: ' + name);
     };
-
-    modal.appendChild(title);
-    modal.appendChild(img);
-    modal.appendChild(closeBtn);
-    modal.onclick = function(e) {
-      if (e.target === modal) {
-        document.body.removeChild(modal);
-        logger.info('Capa exportada: ' + name);
-      }
-    };
-
-    document.body.appendChild(modal);
+    
+    document.body.appendChild(imgContainer);
   }
-  
+
+
   render() {
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     this.ctx.fillStyle = '#000';
