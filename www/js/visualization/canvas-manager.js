@@ -231,7 +231,7 @@ class CanvasManager {
     this.zoomAt(centerX, centerY, 0.77);
   }
   
-  exportLayer(name) {
+  async exportLayer(name) {
     const layer = this.layers.get(name);
     if (!layer) {
       logger.error('Capa ' + name + ' no encontrada');
@@ -249,31 +249,26 @@ class CanvasManager {
     layer.drawFn(ctx);
 
     const dataURL = exportCanvas.toDataURL('image/png');
+    const base64Data = dataURL.split(',')[1];
+    const filename = name.replace(/\s+/g, '_') + '.png';
     
-    // Reemplazar temporalmente el canvas con la imagen exportada
-    const originalDisplay = this.canvas.style.display;
-    const originalParent = this.canvas.parentElement;
-    
-    const imgContainer = document.createElement('div');
-    imgContainer.id = 'export-overlay';
-    imgContainer.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:#000;z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;';
-    
-    const img = document.createElement('img');
-    img.src = dataURL;
-    img.style.cssText = 'max-width:95%;max-height:85%;border:3px solid #2196F3;';
-    
-    const info = document.createElement('div');
-    info.textContent = name + ' - Toca para volver';
-    info.style.cssText = 'color:#fff;margin:15px;font-size:18px;';
-    
-    imgContainer.appendChild(img);
-    imgContainer.appendChild(info);
-    imgContainer.onclick = function() {
-      document.body.removeChild(imgContainer);
-      logger.info('Capa exportada: ' + name);
-    };
-    
-    document.body.appendChild(imgContainer);
+    try {
+      // Usar Capacitor Filesystem para guardar
+      const { Filesystem, Directory } = await import('@capacitor/filesystem');
+      
+      await Filesystem.writeFile({
+        path: filename,
+        data: base64Data,
+        directory: Directory.Documents,
+        recursive: true
+      });
+      
+      logger.info('Capa guardada en Documentos: ' + filename);
+      alert('Imagen guardada en Documentos/' + filename);
+    } catch (error) {
+      logger.error('Error al guardar: ' + error.message);
+      alert('Error al guardar: ' + error.message);
+    }
   }
 
 
