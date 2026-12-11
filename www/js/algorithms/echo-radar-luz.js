@@ -1,7 +1,7 @@
 class EchoRadarLuz {
   constructor() {
     this.name = 'Echo Radar (Luz)';
-    this.color = '#FFFFFF';
+    this.color = '#FF00FF';
     this.seedRatio = 0.10;
   }
 
