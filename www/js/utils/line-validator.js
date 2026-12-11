@@ -56,7 +56,7 @@ class LineValidator {
     this.bin = null; this.rowSum = null; this.colSum = null;
   }
 
-  prepare(imageData, colorMask = null) {
+  prepare(imageData, colorMask = null, modoLuz = false) {
     this._startTime = Date.now();
     if (!imageData || !imageData.data) {
       logger.error('  prepare: imageData inválido');
@@ -74,11 +74,9 @@ class LineValidator {
     const meanGray = gsum / (w * h);
 
     // === MULTI-PASADA: 3 umbrales diferentes ===
-    const thresholds = [
-      meanGray - 30,  // Pasada 1: líneas fuertes/oscuras
-      meanGray - 15,  // Pasada 2: líneas intermedias
-      meanGray - 5    // Pasada 3: líneas tenues/claras
-    ];
+    const thresholds = modoLuz
+      ? [meanGray + 5, meanGray + 15, meanGray + 30]   // Modo luz: busca claros
+      : [meanGray - 30, meanGray - 15, meanGray - 5]; // Modo oscuro: busca oscuros
 
     // Combinar resultados de las 3 pasadas
     const bin = new Uint8Array(w * h);
@@ -91,7 +89,7 @@ class LineValidator {
         for (let x = 0; x < w; x++) {
           const idx = (y * w + x) * 4;
           const v = 0.299 * data[idx] + 0.587 * data[idx+1] + 0.114 * data[idx+2];
-          if (v < threshold) {
+          if (modoLuz ? (v > threshold) : (v < threshold)) {
             bin[y * w + x] = 1;
           }
         }
