@@ -57,14 +57,14 @@ class EchoRadarLuz {
     for (let y = 0; y < h; y++) {
       if (rowSum[y] < this.seedRatio * w) continue;
       const m = lineValidator.measure(y, 'h');
-      if (lineValidator.passes(m, luzThresholds)) hCand.push({ pos: y, m: m });
+      if (this.passesH(m)) hCand.push({ pos: y, m: m });
     }
     
     const vCand = [];
     for (let x = 0; x < w; x++) {
       if (colSum[x] < this.seedRatio * h) continue;
       const m = lineValidator.measure(x, 'v');
-      if (lineValidator.passes(m, luzThresholds)) vCand.push({ pos: x, m: m });
+      if (this.passesV(m)) vCand.push({ pos: x, m: m });
     }
     
     logger.info('  Rayos aprobados: H=' + hCand.length + ' V=' + vCand.length);
@@ -87,6 +87,14 @@ class EchoRadarLuz {
     };
   }
   
+  passesH(m) {
+    return m.coverage >= 0.20 && m.runRatio >= 0.15 && m.segRatio >= 0.40;
+  }
+
+  passesV(m) {
+    return m.coverage >= 0.15 && m.runRatio >= 0.10 && m.segRatio >= 0.25;
+  }
+
   group(cand, axis, w, h) {
     if (cand.length === 0) return [];
     cand.sort((a, b) => a.pos - b.pos);
