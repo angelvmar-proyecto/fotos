@@ -76,11 +76,11 @@ class LineValidator {
     // === MULTI-PASADA: 3 umbrales diferentes ===
     let thresholds;
     if (modoLuz) {
-      // Modo luz: umbral simple (detecta claros)
+      // Modo luz: BANDA de grises (excluye blanco puro del fondo)
       thresholds = [
-        meanGray+5,
-        meanGray+10,
-        meanGray+15
+        {lo:meanGray-8, hi:meanGray+5},
+        {lo:meanGray-5, hi:meanGray+3},
+        {lo:meanGray-3, hi:meanGray+1}
       ];
     } else {
       // Modo oscuro: umbrales tradicionales
@@ -98,7 +98,7 @@ class LineValidator {
         for (let x = 0; x < w; x++) {
           const idx = (y * w + x) * 4;
           const v = 0.299 * data[idx] + 0.587 * data[idx+1] + 0.114 * data[idx+2];
-          if (modoLuz ? (v > threshold) : (v < threshold)) {
+          if (modoLuz ? (v > threshold.lo && v < threshold.hi) : (v < threshold)) {
             bin[y * w + x] = 1;
           }
         }
