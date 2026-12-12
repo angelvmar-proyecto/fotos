@@ -253,17 +253,17 @@ class CanvasManager {
     const filename = name.replace(/\s+/g, '_') + '.png';
     
     try {
-      // Usar Capacitor Filesystem para guardar
-      const { Filesystem, Directory } = await import('@capacitor/filesystem');
+      // Usar Capacitor Plugins global
+      const Filesystem = window.Capacitor.Plugins.Filesystem;
       
-      await Filesystem.writeFile({
+      const result = await Filesystem.writeFile({
         path: filename,
         data: base64Data,
-        directory: Directory.Documents,
+        directory: 'DOCUMENTS',
         recursive: true
       });
       
-      logger.info('Capa guardada en Documentos: ' + filename);
+      logger.info('Capa guardada: ' + result.uri);
       alert('Imagen guardada en Documentos/' + filename);
     } catch (error) {
       logger.error('Error al guardar: ' + error.message);
