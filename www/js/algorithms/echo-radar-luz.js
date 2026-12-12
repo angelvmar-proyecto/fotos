@@ -18,14 +18,14 @@ class EchoRadarLuz {
     for (let y = 0; y < h; y++) {
       if (rowSum[y] < this.seedRatio * w) continue;
       const m = lineValidator.measure(y, 'h');
-      if (lineValidator.passes(m)) hCand.push({ pos: y, m: m });
+      if (lineValidator.passes(m, {reqCov:0.20, reqRun:0.15, reqSeg:0.50})) hCand.push({ pos: y, m: m });
     }
     
     const vCand = [];
     for (let x = 0; x < w; x++) {
       if (colSum[x] < this.seedRatio * h) continue;
       const m = lineValidator.measure(x, 'v');
-      if (lineValidator.passes(m)) vCand.push({ pos: x, m: m });
+      if (lineValidator.passes(m, {reqCov:0.20, reqRun:0.15, reqSeg:0.50})) vCand.push({ pos: x, m: m });
     }
     
     logger.info('  Rayos aprobados: H=' + hCand.length + ' V=' + vCand.length);
