@@ -96,7 +96,7 @@ class EchoRadarLuz {
   }
 
   passesV(m) {
-    const ok = m.coverage >= 0.15 && m.runRatio >= 0.10 && m.segRatio >= 0.25;
+    const ok = m.coverage >= 0.05 && m.runRatio >= 0.05 && m.segRatio >= 0.00;
     if (!ok && !this._vFailLog) this._vFailLog = 0;
     if (!ok && this._vFailLog < 3) {
       const r = [];
