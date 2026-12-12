@@ -56,7 +56,7 @@ class EchoRadarLuz {
       for (let y = 0; y < h; y++) { if (bin[y * w + x]) vProj[x]++; }
     }
     const vMax = Math.max(...vProj);
-    const vTh = vMax * 0.35;
+    const vTh = vMax * 0.20;
     const vLines = [];
     for (let x = 0; x < w; x++) {
       const prev = (x > 0) ? vProj[x - 1] : -1;
