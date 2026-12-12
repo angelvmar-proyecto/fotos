@@ -59,7 +59,11 @@ class EchoRadarLuz {
       let best = grp[0];
       for (const c of grp) if (c.m.coverage * c.m.runRatio > best.m.coverage * best.m.runRatio) best = c;
       const th = grp.length;
-      const p = best.pos, m = best.m;
+      // CENTROIDE ponderado por coverage: la posicion real de la franja
+      let wsum = 0, psum = 0;
+      for (const g of grp) { const wt = g.m.coverage * g.m.runRatio; wsum += wt; psum += wt * g.pos; }
+      const p = wsum > 0 ? Math.round(psum / wsum) : best.pos;
+      const m = best.m;
       let l;
       if (axis === 'h') {
         if (Math.abs(m.drift) <= 3) l = { x1: 0, y1: p, x2: w - 1, y2: p, angle: 0, length: w };
