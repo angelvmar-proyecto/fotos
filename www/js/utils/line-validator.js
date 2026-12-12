@@ -78,9 +78,9 @@ class LineValidator {
     if (modoLuz) {
       // Modo luz: BANDA de grises (excluye blanco puro del fondo)
       thresholds = [
-        {lo:meanGray-8, hi:meanGray+5},
-        {lo:meanGray-5, hi:meanGray+3},
-        {lo:meanGray-3, hi:meanGray+1}
+        {lo:meanGray-15, hi:meanGray+3},
+        {lo:meanGray-10, hi:meanGray+1},
+        {lo:meanGray-5, hi:meanGray-1}
       ];
     } else {
       // Modo oscuro: umbrales tradicionales
