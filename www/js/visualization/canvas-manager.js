@@ -233,10 +233,7 @@ class CanvasManager {
   
   async exportLayer(name) {
     const layer = this.layers.get(name);
-    if (!layer) {
-      logger.error('Capa ' + name + ' no encontrada');
-      return;
-    }
+    if (!layer) { logger.error('Capa ' + name + ' no encontrada'); return; }
     logger.info('Exportando capa: ' + name);
 
     const exportCanvas = document.createElement('canvas');
@@ -244,39 +241,28 @@ class CanvasManager {
     exportCanvas.height = this.imgHeight;
     const ctx = exportCanvas.getContext('2d');
 
-    // 1. Dibujar la imagen original de fondo
+    // 1. imagen original de fondo
     if (this.imageData) {
-      const tempCanvas = document.createElement('canvas');
-      tempCanvas.width = this.imgWidth;
-      tempCanvas.height = this.imgHeight;
-      const tempCtx = tempCanvas.getContext('2d');
-      tempCtx.putImageData(this.imageData, 0, 0);
-      ctx.drawImage(tempCanvas, 0, 0);
+      const t = document.createElement('canvas');
+      t.width = this.imgWidth; t.height = this.imgHeight;
+      t.getContext('2d').putImageData(this.imageData, 0, 0);
+      ctx.drawImage(t, 0, 0);
     } else {
-      ctx.fillStyle = '#000';
-      ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
     }
-
-    // 2. Dibujar las líneas encima
+    // 2. lineas encima
     layer.drawFn(ctx);
 
     const dataURL = exportCanvas.toDataURL('image/png');
     const base64Data = dataURL.split(',')[1];
     const filename = name.replace(/\s+/g, '_') + '.png';
-    
     try {
       const Filesystem = window.Capacitor.Plugins.Filesystem;
-      const result = await Filesystem.writeFile({
-        path: filename,
-        data: base64Data,
-        directory: 'DOCUMENTS',
-        recursive: true
-      });
+      const result = await Filesystem.writeFile({ path: filename, data: base64Data, directory: 'DOCUMENTS', recursive: true });
       logger.info('Capa guardada: ' + result.uri);
-      alert('Imagen guardada en Documentos/' + filename);
+      alert('Guardado en Documentos/' + filename);
     } catch (error) {
-      logger.error('Error al guardar: ' + error.message);
-      alert('Error al guardar: ' + error.message);
+      logger.error('Error: ' + error.message); alert('Error: ' + error.message);
     }
   }
 

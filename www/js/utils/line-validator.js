@@ -100,7 +100,7 @@ class LineValidator {
         for (let x = 0; x < w; x++) {
           const idx = (y * w + x) * 4;
           const v = 0.299 * data[idx] + 0.587 * data[idx+1] + 0.114 * data[idx+2];
-          if (modoLuz ? (v > threshold) : (v < threshold)) {
+          if (modoBanda ? (v > threshold.lo && v < threshold.hi) : (modoLuz ? (v > threshold) : (v < threshold))) {
             bin[y * w + x] = 1;
           }
         }
