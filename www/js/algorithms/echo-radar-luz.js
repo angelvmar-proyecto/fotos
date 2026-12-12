@@ -59,10 +59,10 @@ class EchoRadarLuz {
       let best = grp[0];
       for (const c of grp) if (c.m.coverage * c.m.runRatio > best.m.coverage * best.m.runRatio) best = c;
       const th = grp.length;
-      // CENTROIDE ponderado por coverage: la posicion real de la franja
-      let wsum = 0, psum = 0;
-      for (const g of grp) { const wt = g.m.coverage * g.m.runRatio; wsum += wt; psum += wt * g.pos; }
-      const p = wsum > 0 ? Math.round(psum / wsum) : best.pos;
+      // BORDE de la franja blanca = donde el rayo (linterna) toca la varilla real.
+      // El rayo viene del origen (arriba/izq); la varilla oscura esta en el borde
+      // de INICIO de la franja, no en su centro (eso era la sombra desfasada).
+      const p = grp[0].pos;
       const m = best.m;
       let l;
       if (axis === 'h') {
