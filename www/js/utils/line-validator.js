@@ -259,6 +259,7 @@ class LineValidator {
     const isThick = this.thickness > 10;
     
     let reqCov, reqRun, reqSeg;
+    if (modoLuz) { reqCov = 0.15; reqRun = 0.10; reqSeg = 0.30; }
     
     if (modoLuz) {
       // Modo luz: gaps blancos entre celdas (más anchos, interrumpidos por texto)
