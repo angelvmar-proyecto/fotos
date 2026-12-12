@@ -76,17 +76,15 @@ class LineValidator {
     // === MULTI-PASADA: 3 umbrales diferentes ===
     let thresholds;
     if (modoLuz) {
-      // Modo luz: buscar píxeles en el rango superior (cerca de 255)
-      // Usar distancia desde el promedio hasta el blanco
-      const range = 255 - meanGray;
+      // Modo luz: banda de grises (excluye blanco puro)
       thresholds = [
-        Math.min(255, meanGray + range * 0.3),  // 30% del camino al blanco
-        Math.min(255, meanGray + range * 0.5),  // 50% del camino al blanco
-        Math.min(255, meanGray + range * 0.7)   // 70% del camino al blanco
+        {lo:meanGray-8, hi:meanGray+7},
+        {lo:meanGray-5, hi:meanGray+5},
+        {lo:meanGray-3, hi:meanGray+3}
       ];
     } else {
       // Modo oscuro: umbrales tradicionales
-      thresholds = [meanGray - 30, meanGray - 15, meanGray - 5];
+      thresholds = [meanGray-30, meanGray-15, meanGray-5];
     }
 
     // Combinar resultados de las 3 pasadas
@@ -100,7 +98,7 @@ class LineValidator {
         for (let x = 0; x < w; x++) {
           const idx = (y * w + x) * 4;
           const v = 0.299 * data[idx] + 0.587 * data[idx+1] + 0.114 * data[idx+2];
-          if (modoBanda ? (v > threshold.lo && v < threshold.hi) : (modoLuz ? (v > threshold) : (v < threshold))) {
+          if (modoLuz ? (v > threshold.lo && v < threshold.hi) : (v < threshold)) {
             bin[y * w + x] = 1;
           }
         }
