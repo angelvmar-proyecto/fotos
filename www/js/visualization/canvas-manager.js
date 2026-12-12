@@ -244,8 +244,20 @@ class CanvasManager {
     exportCanvas.height = this.imgHeight;
     const ctx = exportCanvas.getContext('2d');
 
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+    // 1. Dibujar la imagen original de fondo
+    if (this.imageData) {
+      const tempCanvas = document.createElement('canvas');
+      tempCanvas.width = this.imgWidth;
+      tempCanvas.height = this.imgHeight;
+      const tempCtx = tempCanvas.getContext('2d');
+      tempCtx.putImageData(this.imageData, 0, 0);
+      ctx.drawImage(tempCanvas, 0, 0);
+    } else {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+    }
+
+    // 2. Dibujar las líneas encima
     layer.drawFn(ctx);
 
     const dataURL = exportCanvas.toDataURL('image/png');
@@ -253,16 +265,13 @@ class CanvasManager {
     const filename = name.replace(/\s+/g, '_') + '.png';
     
     try {
-      // Usar Capacitor Plugins global
       const Filesystem = window.Capacitor.Plugins.Filesystem;
-      
       const result = await Filesystem.writeFile({
         path: filename,
         data: base64Data,
         directory: 'DOCUMENTS',
         recursive: true
       });
-      
       logger.info('Capa guardada: ' + result.uri);
       alert('Imagen guardada en Documentos/' + filename);
     } catch (error) {
