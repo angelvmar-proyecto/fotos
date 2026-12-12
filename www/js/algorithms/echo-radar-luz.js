@@ -3,18 +3,16 @@ class EchoRadarLuz {
     this.name = 'Echo Radar (Luz)';
     this.color = '#FF00FF';
     this.seedRatio = 0.10;
-    this.bandWidth = 15; // rango de grises a detectar
   }
 
   async detect(imageData) {
     logger.info('Iniciando Echo Radar Luz (detecta líneas grises tenues)');
     const t0 = Date.now();
 
-    // Binarización propia: banda de grises (no depende de lineValidator.prepare)
+    // Binarización propia: banda de grises
     const w = imageData.width, h = imageData.height;
     const data = imageData.data;
     
-    // Calcular brillo promedio
     let gsum = 0;
     for (let i = 0; i < data.length; i += 4) {
       const v = 0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2];
@@ -22,7 +20,7 @@ class EchoRadarLuz {
     }
     const meanGray = gsum / (w * h);
     
-    // Banda de grises: detectar líneas tenues (no el fondo blanco)
+    // Banda: detectar grises tenues (no fondo blanco)
     const lo = meanGray - 10;
     const hi = meanGray + 8;
     
@@ -44,19 +42,29 @@ class EchoRadarLuz {
     
     logger.info('  Binarización banda [' + Math.round(lo) + '-' + Math.round(hi) + '] (meanGray=' + Math.round(meanGray) + ')');
     
-    // Detectar candidatos
+    // Usar lineValidator para measurement y validation (código probado)
+    lineValidator.bin = bin;
+    lineValidator.rowSum = rowSum;
+    lineValidator.colSum = colSum;
+    lineValidator.w = w;
+    lineValidator.h = h;
+    lineValidator.thickness = 1;
+    
+    // Umbrales permisivos para líneas tenues
+    const luzThresholds = {reqCov: 0.20, reqRun: 0.15, reqSeg: 0.50};
+    
     const hCand = [];
     for (let y = 0; y < h; y++) {
       if (rowSum[y] < this.seedRatio * w) continue;
-      const m = this.measure(bin, y, 'h', w, h);
-      if (this.passes(m)) hCand.push({ pos: y, m: m });
+      const m = lineValidator.measure(y, 'h');
+      if (lineValidator.passes(m, luzThresholds)) hCand.push({ pos: y, m: m });
     }
     
     const vCand = [];
     for (let x = 0; x < w; x++) {
       if (colSum[x] < this.seedRatio * h) continue;
-      const m = this.measure(bin, x, 'v', w, h);
-      if (this.passes(m)) vCand.push({ pos: x, m: m });
+      const m = lineValidator.measure(x, 'v');
+      if (lineValidator.passes(m, luzThresholds)) vCand.push({ pos: x, m: m });
     }
     
     logger.info('  Rayos aprobados: H=' + hCand.length + ' V=' + vCand.length);
@@ -79,47 +87,6 @@ class EchoRadarLuz {
     };
   }
   
-  measure(bin, start, axis, w, h) {
-    const len = axis === 'h' ? w : h;
-    const lim = axis === 'h' ? h : w;
-    let pos = start;
-    let hits = 0, run = 0, bestRun = 0, segs = 0, curSeg = 0;
-    let drift = 0, end = 0;
-    
-    for (let i = 0; i < len; i++) {
-      const idx = axis === 'h' ? pos * w + i : i * w + pos;
-      if (bin[idx]) {
-        hits++;
-        run++;
-        curSeg++;
-        if (run > bestRun) bestRun = run;
-        end = i;
-      } else {
-        if (curSeg > 5) segs++;
-        curSeg = 0;
-        run = 0;
-      }
-    }
-    
-    return {
-      coverage: hits / len,
-      runRatio: bestRun / len,
-      segRatio: segs / Math.max(1, hits / 10),
-      consecutive: bestRun,
-      end: end,
-      drift: drift,
-      axis: axis
-    };
-  }
-  
-  passes(m) {
-    // Umbrales permisivos para líneas tenues
-    const reqCov = 0.20;
-    const reqRun = 0.15;
-    const reqSeg = 0.50;
-    return m.coverage >= reqCov && m.runRatio >= reqRun && m.segRatio >= reqSeg;
-  }
-  
   group(cand, axis, w, h) {
     if (cand.length === 0) return [];
     cand.sort((a, b) => a.pos - b.pos);
@@ -132,7 +99,6 @@ class EchoRadarLuz {
         if (c.m.coverage * c.m.runRatio > best.m.coverage * best.m.runRatio) best = c;
       }
       const th = grp.length;
-      // Borde de la franja blanca (donde el rayo toca la varilla)
       const p = grp[0].pos;
       const m = best.m;
       
