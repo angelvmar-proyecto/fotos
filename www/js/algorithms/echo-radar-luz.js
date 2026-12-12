@@ -140,7 +140,8 @@ class EchoRadarLuz {
     };
     
     for (let i = 1; i < cand.length; i++) {
-      if (cand[i].pos - cand[i-1].pos <= 2) grp.push(cand[i]);
+      const gap = axis === "v" ? 5 : 2;
+      if (cand[i].pos - cand[i-1].pos <= gap) grp.push(cand[i]);
       else { flush(); grp = [cand[i]]; }
     }
     flush();
