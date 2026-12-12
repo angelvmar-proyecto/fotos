@@ -96,7 +96,17 @@ class EchoRadarLuz {
   }
 
   passesV(m) {
-    return m.coverage >= 0.15 && m.runRatio >= 0.10 && m.segRatio >= 0.25;
+    const ok = m.coverage >= 0.15 && m.runRatio >= 0.10 && m.segRatio >= 0.25;
+    if (!ok && !this._vFailLog) this._vFailLog = 0;
+    if (!ok && this._vFailLog < 3) {
+      const r = [];
+      if (m.coverage < 0.15) r.push("cov(" + m.coverage.toFixed(2) + "<0.15)");
+      if (m.runRatio < 0.10) r.push("run(" + m.runRatio.toFixed(2) + "<0.10)");
+      if (m.segRatio < 0.25) r.push("seg(" + m.segRatio.toFixed(2) + "<0.25)");
+      logger.info("  [AUTOPSIA V] rechazada: " + r.join(", "));
+      this._vFailLog++;
+    }
+    return ok;
   }
 
   group(cand, axis, w, h) {
