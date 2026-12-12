@@ -61,13 +61,17 @@ class EchoRadarLuz {
     }
     
     const vCand = [];
+    let vSeedPass = 0, vPass = 0;
+    const seedV = 0.04;
     for (let x = 0; x < w; x++) {
-      if (colSum[x] < this.seedRatio * h) continue;
+      if (colSum[x] < seedV * h) continue;
+      vSeedPass++;
       const m = lineValidator.measure(x, 'v');
-      if (this.passesV(m)) vCand.push({ pos: x, m: m });
+      if (this.passesV(m)) { vCand.push({ pos: x, m: m }); vPass++; }
     }
     
     logger.info('  Rayos aprobados: H=' + hCand.length + ' V=' + vCand.length);
+    logger.info('  [DIAG V] seedPass=' + vSeedPass + ' passes=' + vPass);
     
     const lines = [].concat(this.group(hCand, 'h', w, h), this.group(vCand, 'v', w, h));
     
