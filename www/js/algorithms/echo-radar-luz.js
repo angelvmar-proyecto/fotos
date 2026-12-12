@@ -21,7 +21,7 @@ class EchoRadarLuz {
     const meanGray = gsum / (w * h);
     
     // Banda: detectar grises tenues (no fondo blanco)
-    const lo = meanGray - 15;
+    const lo = meanGray - 10;
     const hi = meanGray + 8;
     
     const bin = new Uint8Array(w * h);
