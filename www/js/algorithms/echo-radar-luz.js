@@ -53,7 +53,7 @@ class EchoRadarLuz {
     const vThWeak = vMax * 0.03;
     let accepted = 0, rejected = 0;
     const filled = [];
-    if (uniform && medGap > 0) {
+    if (medGap > 0) {
       for (let i = 1; i < strong.length; i++) {
         const gap = strong[i] - strong[i - 1];
         if (gap > medGap * 1.6) {
