@@ -31,7 +31,7 @@ class ProfileProjection {
     for (let x = 0; x < w; x++) {
       for (let y = 0; y < h; y++) { if (bin[y * w + x]) vProj[x]++; }
     }
-    const vTh = Math.max(...vProj) * 0.35;
+    const vTh = Math.max(...vProj) * 0.25;
     const vLines = [];
     for (let x = 0; x < w; x++) {
       const prev = (x > 0) ? vProj[x - 1] : -1;
