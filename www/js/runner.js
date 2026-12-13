@@ -30,14 +30,6 @@ class AlgorithmRunner {
   async runAlgorithm(name, imageData) {
     const algo = this.algorithms.get(name);
     if (!algo) throw new Error("Algoritmo no encontrado: " + name);
-
-    if (name === "Cell Detector" && algo.setEchoRadarLines) {
-      const echoRadar = this.algorithms.get("Echo Radar");
-      if (echoRadar && echoRadar.lastResult && echoRadar.lastResult.lines) {
-        algo.setEchoRadarLines(echoRadar.lastResult.lines);
-      }
-    }
-
     logger.info("Evaluando " + name + " con 4 perfiles de preprocesamiento...");
     
     var profiles = ['CRUDO', 'NATIVO', 'SAUVOLA', 'MORFOLOGICO', 'AGRESIVO', 'ULTRA'];
@@ -106,8 +98,7 @@ class AlgorithmRunner {
     combinedResult.metrics.hLines = combinedLines.filter(l => l.angle === 0).length;
     combinedResult.metrics.vLines = combinedLines.filter(l => l.angle === 90).length;
 
-    // Guardar el mejor resultado para que Cell Detector pueda usarlo como evidencia
-    if (name === "Echo Radar") algo.lastResult = combinedResult;
+        if (name === "Echo Radar") algo.lastResult = combinedResult;
 
     return combinedResult;
   }
@@ -115,12 +106,7 @@ class AlgorithmRunner {
   async runSelected(selectedNames, imageData) {
     const results = [];
     let executionOrder = [...selectedNames];
-    if (executionOrder.includes("Cell Detector") && executionOrder.includes("Echo Radar")) {
-      executionOrder = executionOrder.filter(n => n !== "Echo Radar");
-      executionOrder.unshift("Echo Radar");
-      logger.info("⚙️ Reordenando: Echo Radar antes que Cell Detector");
-    }
-    for (const name of executionOrder) {
+        for (const name of executionOrder) {
       try { results.push(await this.runAlgorithm(name, imageData)); } 
       catch (e) { logger.error("Fallo en " + name + ": " + e.message); }
     }

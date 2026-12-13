@@ -161,22 +161,22 @@ class SmartAnalyzer {
     if (p.imageType === 'TABLA_PANTALLA_PC' || p.imageType === 'TABLA_ANCHA_OSCURA') {
       if (isThick) {
         s.primary = ['Echo Radar', 'Line Enhancer'];
-        s.secondary = ['Cell Detector', 'Fourier Analysis', 'Profile Projection'];
+        s.secondary = ['Line Enhancer', 'Fourier Analysis', 'Profile Projection'];
         s.params = {
           'Echo Radar': { minCoverage: 0.30, minRunRatio: 0.35, gapTolerance: 8 },
           'Fourier Analysis': { minDistance: 15 }
         };
       } else {
-        s.primary = ['Cell Detector', 'Profile Projection'];
+        s.primary = ['Line Enhancer', 'Profile Projection'];
         s.secondary = ['Echo Radar', 'Fourier Analysis', 'Line Enhancer'];
         s.params = { 'Echo Radar': { minCoverage: 0.40, minRunRatio: 0.45, gapTolerance: 4 } };
       }
     } else if (isDense) {
-      s.primary = ['Cell Detector', 'Echo Radar'];
+      s.primary = ['Line Enhancer', 'Echo Radar'];
       s.secondary = ['Fourier Analysis', 'Profile Projection'];
       s.params = { 'Echo Radar': { minCoverage: 0.35, minRunRatio: 0.35, gapTolerance: 6 } };
     } else {
-      s.primary = ['Cell Detector', 'Profile Projection'];
+      s.primary = ['Line Enhancer', 'Profile Projection'];
       s.secondary = ['Echo Radar', 'Fourier Analysis', 'Lattice Radar'];
       s.params = {};
     }
