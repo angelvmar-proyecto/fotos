@@ -5,15 +5,36 @@ class ProfileProjection {
   }
 
   async detect(imageData) {
-    logger.info('Iniciando Profile Projection (filtro selectivo: solo horizontales)...');
+    logger.info('Iniciando Profile Projection (independiente, sin lineValidator)');
     const t0 = Date.now();
 
-    lineValidator.prepare(imageData);
-    const w = lineValidator.w, h = lineValidator.h, bin = lineValidator.bin;
+    // Binarización propia: umbral adaptativo basado en brillo promedio
+    const w = imageData.width, h = imageData.height;
+    const data = imageData.data;
+    
+    let gsum = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const v = 0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2];
+      gsum += v;
+    }
+    const meanGray = gsum / (w * h);
+    const threshold = meanGray - 20;
+    
+    this.bin = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const idx = (y * w + x) * 4;
+        const v = 0.299 * data[idx] + 0.587 * data[idx+1] + 0.114 * data[idx+2];
+        if (v < threshold) this.bin[y * w + x] = 1;
+      }
+    }
+    
+    logger.info('  Binarización propia (umbral=' + Math.round(threshold) + ', meanGray=' + Math.round(meanGray) + ')');
 
+    // Proyección horizontal
     const hProj = new Array(h).fill(0);
     for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) { if (bin[y * w + x]) hProj[y]++; }
+      for (let x = 0; x < w; x++) { if (this.bin[y * w + x]) hProj[y]++; }
     }
     const hTh = Math.max(...hProj) * 0.35;
     const hLines = [];
@@ -27,9 +48,10 @@ class ProfileProjection {
       }
     }
 
+    // Proyección vertical
     const vProj = new Array(w).fill(0);
     for (let x = 0; x < w; x++) {
-      for (let y = 0; y < h; y++) { if (bin[y * w + x]) vProj[x]++; }
+      for (let y = 0; y < h; y++) { if (this.bin[y * w + x]) vProj[x]++; }
     }
     const vTh = Math.max(...vProj) * 0.25;
     const vLines = [];
@@ -43,29 +65,58 @@ class ProfileProjection {
       }
     }
 
-    const hRes = lineValidator.filterResult({
-      algorithm: this.name, color: this.color,
-      lines: hLines, metrics: { totalLines: hLines.length }
-    });
-    const keptH = hRes.lines;
-    const vRes = lineValidator.filterResult({
-      algorithm: this.name, color: this.color,
-      lines: vLines, metrics: { totalLines: vLines.length }
-    });
-    const keptV = vRes.lines;
+    // Filtrado propio (sin lineValidator)
+    const keptH = this.filterLines(hLines, 'h', w, h);
+    const keptV = this.filterLines(vLines, 'v', w, h);
     const lines = keptH.concat(keptV);
 
     this.audit(lines, w, h);
     const time = Date.now() - t0;
     logger.info('Profile Projection completado en ' + time + 'ms. Lineas: ' + lines.length + ' (H=' + keptH.length + ' V=' + keptV.length + ')');
-    
+
     const result = {
       algorithm: this.name, color: this.color, lines: lines,
       metrics: { totalLines: lines.length, executionTime: time, hLines: keptH.length, vLines: keptV.length }
     };
-    
-    // === INTEGRACIÓN DEL POST-PROCESADOR UNIFICADO ===
+
     return window.linePostProcessor ? linePostProcessor.process(result, currentImageProfile) : result;
+  }
+
+  // Método de filtrado propio con umbrales permisivos
+  filterLines(lines, axis, w, h) {
+    if (lines.length === 0) return [];
+    
+    const len = axis === 'h' ? w : h;
+    
+    // Umbrales permisivos para Profile Projection
+    const reqCov = axis === 'h' ? 0.30 : 0.15;
+    const reqRun = axis === 'h' ? 0.40 : 0.10;
+    
+    const filtered = [];
+    for (const line of lines) {
+      const pos = axis === 'h' ? line.y1 : line.x1;
+      let hits = 0, run = 0, bestRun = 0;
+      
+      for (let i = 0; i < len; i++) {
+        const idx = axis === 'h' ? pos * w + i : i * w + pos;
+        if (this.bin[idx]) {
+          hits++;
+          run++;
+          if (run > bestRun) bestRun = run;
+        } else {
+          run = 0;
+        }
+      }
+      
+      const coverage = hits / len;
+      const runRatio = bestRun / len;
+      
+      if (coverage >= reqCov && runRatio >= reqRun) {
+        filtered.push(line);
+      }
+    }
+    
+    return filtered;
   }
 
   audit(lines, w, h) {
