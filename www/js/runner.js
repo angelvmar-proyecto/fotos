@@ -41,8 +41,8 @@ class AlgorithmRunner {
     logger.info("Evaluando " + name + " con 4 perfiles de preprocesamiento...");
     
     var profiles = ['CRUDO', 'NATIVO', 'SAUVOLA', 'MORFOLOGICO', 'AGRESIVO', 'ULTRA'];
-    var bestHResult = null, bestHScore = -1, bestHProfile = 'NATIVO';
-    var bestVResult = null, bestVScore = -1, bestVProfile = 'NATIVO';
+    var bestHResult = null, bestHScore = -1, bestHReal = 0, bestHProfile = 'NATIVO';
+    var bestVResult = null, bestVScore = -1, bestVReal = 0, bestVProfile = 'NATIVO';
     var smartProfile = (window.smartAnalyzer && window.smartAnalyzer.imageProfile) ? window.smartAnalyzer.imageProfile : null;
 
     for (var p = 0; p < profiles.length; p++) {
@@ -69,21 +69,24 @@ class AlgorithmRunner {
       if (hScore > 150) hScore = 150 - (hScore - 150);
       if (vScore > 150) vScore = 150 - (vScore - 150);
 
-      if (hScore > bestHScore) {
-        bestHScore = hScore;
+      var pen = {CRUDO:0, NATIVO:0, SAUVOLA:2, MORFOLOGICO:5, AGRESIVO:8, ULTRA:10}[profName] || 0;
+      if (hScore - pen > bestHScore) {
+        bestHScore = hScore - pen;
+        bestHReal = hScore;
         bestHResult = result;
         bestHResult.imageData = prep.imageData;
         bestHProfile = profName;
       }
-      if (vScore > bestVScore) {
-        bestVScore = vScore;
+      if (vScore - pen > bestVScore) {
+        bestVScore = vScore - pen;
+        bestVReal = vScore;
         bestVResult = result;
         bestVResult.imageData = prep.imageData;
         bestVProfile = profName;
       }
     }
 
-    logger.info('  🏆 MEJOR PREPROCESAMIENTO para ' + name + ': H=' + bestHProfile + ' (score=' + bestHScore + ') V=' + bestVProfile + ' (score=' + bestVScore + ')');
+    logger.info('  🏆 MEJOR PREPROCESAMIENTO para ' + name + ': H=' + bestHProfile + ' (H=' + bestHReal + ') V=' + bestVProfile + ' (V=' + bestVReal + ')');
 
     // Combinar H del mejor perfil H con V del mejor perfil V
     var combinedLines = [];
