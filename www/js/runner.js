@@ -41,9 +41,8 @@ class AlgorithmRunner {
     logger.info("Evaluando " + name + " con 4 perfiles de preprocesamiento...");
     
     var profiles = ['CRUDO', 'NATIVO', 'SAUVOLA', 'MORFOLOGICO', 'AGRESIVO', 'ULTRA'];
-    var bestResult = null;
-    var bestScore = -1;
-    var bestProfile = 'NATIVO';
+    var bestHResult = null, bestHScore = -1, bestHProfile = 'NATIVO';
+    var bestVResult = null, bestVScore = -1, bestVProfile = 'NATIVO';
     var smartProfile = (window.smartAnalyzer && window.smartAnalyzer.imageProfile) ? window.smartAnalyzer.imageProfile : null;
 
     for (var p = 0; p < profiles.length; p++) {
@@ -63,25 +62,44 @@ class AlgorithmRunner {
       // filterResult ya eliminó líneas basura. Usamos cantidad de líneas válidas,
       // penalizando excesos masivos (>150) que indican ruido no filtrado.
       var lines = result.lines || [];
-      var score = lines.length;
-      if (lines.length > 150) {
-        score = 150 - (lines.length - 150); // Penalización por exceso de ruido
-      }
+      var hLines = lines.filter(l => l.angle === 0);
+      var vLines = lines.filter(l => l.angle === 90);
+      var hScore = hLines.length;
+      var vScore = vLines.length;
+      if (hScore > 150) hScore = 150 - (hScore - 150);
+      if (vScore > 150) vScore = 150 - (vScore - 150);
 
-      if (score > bestScore) {
-        bestScore = score;
-        bestResult = result;
-        bestResult.imageData = prep.imageData; // Guardar para el diagnóstico
-        bestProfile = profName;
+      if (hScore > bestHScore) {
+        bestHScore = hScore;
+        bestHResult = result;
+        bestHResult.imageData = prep.imageData;
+        bestHProfile = profName;
+      }
+      if (vScore > bestVScore) {
+        bestVScore = vScore;
+        bestVResult = result;
+        bestVResult.imageData = prep.imageData;
+        bestVProfile = profName;
       }
     }
 
-    logger.info('  🏆 MEJOR PREPROCESAMIENTO para ' + name + ': ' + bestProfile + ' (Score intrínseco: ' + bestScore + ')');
+    logger.info('  🏆 MEJOR PREPROCESAMIENTO para ' + name + ': H=' + bestHProfile + ' (score=' + bestHScore + ') V=' + bestVProfile + ' (score=' + bestVScore + ')');
+
+    // Combinar H del mejor perfil H con V del mejor perfil V
+    var combinedLines = [];
+    if (bestHResult) combinedLines = combinedLines.concat((bestHResult.lines || []).filter(l => l.angle === 0));
+    if (bestVResult) combinedLines = combinedLines.concat((bestVResult.lines || []).filter(l => l.angle === 90));
+    var combinedResult = bestHResult || bestVResult;
+    combinedResult.lines = combinedLines;
+    combinedResult.metrics = combinedResult.metrics || {};
+    combinedResult.metrics.totalLines = combinedLines.length;
+    combinedResult.metrics.hLines = combinedLines.filter(l => l.angle === 0).length;
+    combinedResult.metrics.vLines = combinedLines.filter(l => l.angle === 90).length;
 
     // Guardar el mejor resultado para que Cell Detector pueda usarlo como evidencia
-    if (name === "Echo Radar") algo.lastResult = bestResult;
+    if (name === "Echo Radar") algo.lastResult = combinedResult;
 
-    return bestResult;
+    return combinedResult;
   }
 
   async runSelected(selectedNames, imageData) {
