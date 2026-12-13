@@ -21,6 +21,11 @@ class EchoRadar {
     const vCand = [];
     for (let x = 0; x < w; x++) {
       if (colSum[x] < this.seedRatio * h) continue;
+      // Filtro de contraste local: una línea real tiene contraste alto con sus vecinos
+      const left = x > 5 ? colSum.slice(x-5, x).reduce((a,b) => a+b, 0) / 5 : colSum[x];
+      const right = x < w-5 ? colSum.slice(x+1, x+6).reduce((a,b) => a+b, 0) / 5 : colSum[x];
+      const contrast = Math.abs(colSum[x] - (left + right) / 2);
+      if (contrast < 50) continue; // descartar columnas sin contraste (ruido de fondo saturado)
       const m = lineValidator.measure(x, 'v');
       if (lineValidator.passes(m)) vCand.push({ pos: x, m: m });
     }
