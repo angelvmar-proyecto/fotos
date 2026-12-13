@@ -451,6 +451,18 @@ class Preprocessor {
       }
       out = this._grayToRGBA({ data: ero, width: w, height: h });
 
+
+    } else if (profileName === "ULTRA") {
+      desc = "Contraste 2.0x + brillo +25 (lineas muy tenues)";
+      const d = new Uint8ClampedArray(imageData.data);
+      for (let i = 0; i < d.length; i += 4) {
+        for (let c = 0; c < 3; c++) {
+          let v = (d[i+c] + 25 - 128) * 2.0 + 128;
+          d[i+c] = v < 0 ? 0 : (v > 255 ? 255 : v);
+        }
+      }
+      out = new ImageData(d, imageData.width, imageData.height);
+
     } else if (profileName === "AGRESIVO") {
       desc = "Contraste 1.5x + brillo +15 (lineas debiles)";
       const d = new Uint8ClampedArray(imageData.data);

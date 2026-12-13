@@ -18,18 +18,22 @@ class ProfileProjection {
       gsum += v;
     }
     const meanGray = gsum / (w * h);
-    const threshold = meanGray - 20;
     
+    // Binarización multi-pasada propia (3 umbrales)
     this.bin = new Uint8Array(w * h);
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const idx = (y * w + x) * 4;
-        const v = 0.299 * data[idx] + 0.587 * data[idx+1] + 0.114 * data[idx+2];
-        if (v < threshold) this.bin[y * w + x] = 1;
+    const thresholds = [meanGray - 30, meanGray - 20, meanGray - 10];
+    for (let t = 0; t < thresholds.length; t++) {
+      const th = thresholds[t];
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const idx = (y * w + x) * 4;
+          const v = 0.299 * data[idx] + 0.587 * data[idx+1] + 0.114 * data[idx+2];
+          if (v < th) this.bin[y * w + x] = 1;
+        }
       }
     }
     
-    logger.info('  Binarización propia (umbral=' + Math.round(threshold) + ', meanGray=' + Math.round(meanGray) + ')');
+    logger.info('  Binarización multi-pasada propia (umbrales: ' + thresholds.map(t => Math.round(t)).join(', ') + ', meanGray=' + Math.round(meanGray) + ')');
 
     // Proyección horizontal
     const hProj = new Array(h).fill(0);
