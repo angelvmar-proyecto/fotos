@@ -68,6 +68,13 @@ class AlgorithmRunner {
       var vScore = vLines.length;
       if (hScore > 150) hScore = 150 - (hScore - 150);
       if (vScore > 150) vScore = 150 - (vScore - 150);
+      // Sanity de densidad: spacing mediano anormalmente pequeno = texto, no rejilla
+      var vxs = vLines.map(l => l.x1).sort((a,b) => a-b);
+      var vg = vxs.length > 1 ? vxs.slice(1).map((v,i) => v - vxs[i]).sort((a,b) => a-b)[Math.floor((vxs.length-1)/2)] : 999;
+      if (vg < 25) vScore = Math.floor(vScore * 0.2);
+      var hys = hLines.map(l => l.y1).sort((a,b) => a-b);
+      var hg = hys.length > 1 ? hys.slice(1).map((v,i) => v - hys[i]).sort((a,b) => a-b)[Math.floor((hys.length-1)/2)] : 999;
+      if (hg < 12) hScore = Math.floor(hScore * 0.2);
 
       var pen = {CRUDO:0, NATIVO:0, SAUVOLA:2, MORFOLOGICO:5, AGRESIVO:8, ULTRA:10}[profName] || 0;
       if (hScore - pen > bestHScore) {
