@@ -19,6 +19,9 @@ jobs:
           distribution: 'zulu'
           java-version: '17'
 
+      - name: Add Android platform
+        run: npx cap add android
+
       - name: Sync web assets
         run: npx cap sync android
 
