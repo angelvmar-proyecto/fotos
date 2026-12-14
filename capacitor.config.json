@@ -2,5 +2,11 @@
   "appId": "com.angelvmar.fotos",
   "appName": "Fotos Lector",
   "webDir": "www",
-  "bundledWebRuntime": false
+  "bundledWebRuntime": false,
+  "android": {
+    "buildOptions": {
+      "sourceCompatibility": "17",
+      "targetCompatibility": "17"
+    }
+  }
 }
