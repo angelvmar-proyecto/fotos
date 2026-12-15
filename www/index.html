@@ -34,6 +34,16 @@ button:disabled{background:#555;}
 </head>
 <body>
 <h2>🔍 Detectores de Tablas</h2>
+
+<div class="panel" id="ocrPanel" style="display:none;">
+  <h3>📊 Resultado OCR</h3>
+  <canvas id="ocrCanvas" style="width:100%;max-height:400px;border:1px solid #444;"></canvas>
+  <div style="margin-top:10px;">
+    <button onclick="downloadExcel()" class="btn-secondary">📥 Descargar Excel</button>
+    <button onclick="copyToClipboard()" class="btn-secondary">📋 Copiar texto</button>
+  </div>
+</div>
+
 <div class="panel">
 <button onclick="document.getElementById('imageInput').click()">📷 Seleccionar Imagen</button>
 <input type="file" id="imageInput" accept="image/*" style="display:none;">
@@ -101,9 +111,21 @@ async function runOcr() {
     const ocr = new MlkitOcr();
     const result = await ocr.process(window.lastImageData, window.lastGrid);
     
-    if (result && window.ExcelExporter) {
-      const exporter = new ExcelExporter();
-      await exporter.export(result.matrix, 'tabla_' + Date.now());
+    if (result) {
+      // Guardar resultado global
+      window.lastOcrResult = result;
+      
+      // Mostrar panel OCR
+      document.getElementById('ocrPanel').style.display = 'block';
+      
+      // Dibujar matriz en canvas
+      drawOcrMatrix(result.matrix);
+      
+      // Exportar Excel automáticamente
+      if (window.ExcelExporter) {
+        const exporter = new ExcelExporter();
+        await exporter.export(result.matrix, 'tabla_' + Date.now());
+      }
     }
   } catch (e) {
     logger.error('Error OCR: ' + e.message);
@@ -111,6 +133,62 @@ async function runOcr() {
     ocrBtn.disabled = false;
     ocrBtn.textContent = '🔍 Ejecutar OCR';
   }
+}
+
+function drawOcrMatrix(matrix) {
+  const canvas = document.getElementById('ocrCanvas');
+  const ctx = canvas.getContext('2d');
+  const rows = matrix.length;
+  const cols = matrix[0].length;
+  
+  // Ajustar tamaño del canvas
+  const cellW = 80;
+  const cellH = 30;
+  canvas.width = cols * cellW;
+  canvas.height = rows * cellH;
+  
+  // Fondo
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  
+  // Dibujar celdas
+  ctx.strokeStyle = '#ccc';
+  ctx.fillStyle = '#000';
+  ctx.font = '10px sans-serif';
+  
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = c * cellW;
+      const y = r * cellH;
+      ctx.strokeRect(x, y, cellW, cellH);
+      
+      const text = matrix[r][c] || '';
+      if (text) {
+        ctx.fillText(text.substring(0, 10), x + 2, y + 12);
+      }
+    }
+  }
+}
+
+function downloadExcel() {
+  if (!window.lastOcrResult) {
+    logger.error('No hay resultado OCR');
+    return;
+  }
+  const exporter = new ExcelExporter();
+  exporter.export(window.lastOcrResult.matrix, 'tabla_' + Date.now());
+}
+
+function copyToClipboard() {
+  if (!window.lastOcrResult) {
+    logger.error('No hay resultado OCR');
+    return;
+  }
+  const text = window.lastOcrResult.matrix.map(row => row.join('\t')).join('\n');
+  navigator.clipboard.writeText(text).then(() => {
+    logger.info('Texto copiado al portapapeles');
+  });
+}
 }
 
 </script>
