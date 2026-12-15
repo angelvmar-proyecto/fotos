@@ -164,7 +164,7 @@ async function runOcr() {
     return;
   }
   
-  var ocrBtn = document.getElementById('ocrButton');
+  var ocrBtn = document.getElementById('ocrButton2');
   ocrBtn.disabled = true;
   ocrBtn.textContent = '⏳ OCR en progreso...';
   
@@ -174,7 +174,7 @@ async function runOcr() {
     
     if (result) {
       window.lastOcrResult = result;
-      ocrUI.showPanel();
+      ocrUI.showPanel(); showTab('ocr');
       ocrUI.drawMatrix(result.matrix);
       
       if (window.ExcelExporter) {
@@ -337,3 +337,24 @@ function copyToClipboard() {
 
 // Iniciar
 window.addEventListener('load', initApp);
+
+// Render de log (faltaba en el refactor)
+function updateLog() {
+  var el = document.getElementById('logContainer');
+  if (!el) return;
+  el.innerHTML = logger.getLogs().map(function(l) {
+    return '[' + l.timestamp + 'ms] [' + l.level + '] ' + l.message;
+  }).join('<br>');
+  el.scrollTop = el.scrollHeight;
+}
+setInterval(updateLog, 400);
+
+function showTab(name) {
+  document.querySelectorAll('.tab-content').forEach(function(t){ t.classList.remove('active'); });
+  document.querySelectorAll('.tab-btn').forEach(function(b){ b.classList.remove('active'); });
+  var tab = document.getElementById('tab-' + name);
+  if (tab) tab.classList.add('active');
+  var btns = document.querySelectorAll('.tab-btn');
+  if (name === 'diag' && btns[0]) btns[0].classList.add('active');
+  if (name === 'ocr' && btns[1]) btns[1].classList.add('active');
+}
