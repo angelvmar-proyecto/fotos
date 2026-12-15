@@ -91,7 +91,8 @@ button:disabled{background:#555;}
 <button class="btn-secondary" onclick="clearLog()">🗑️ Limpiar Log</button>
 <div class="log-container" id="logContainer"></div>
 </div>
-<script src="js/utils/logger.js">
+<script src="js/utils/logger.js"></script>
+<script>
 async function runOcr() {
   if (!window.lastGrid || !window.lastImageData) {
     logger.error('Primero ejecutá el diagnóstico de líneas');
@@ -188,8 +189,6 @@ function copyToClipboard() {
   navigator.clipboard.writeText(text).then(() => {
     logger.info('Texto copiado al portapapeles');
   });
-}
-}
 
 </script>
 <script src="js/utils/image-processor.js"></script>
