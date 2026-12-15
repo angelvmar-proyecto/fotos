@@ -2,11 +2,16 @@ class MlkitOcr {
   constructor() {
     this.name = 'ML Kit OCR';
     this.TextRecognition = window.Capacitor?.Plugins?.TextRecognition;
+    logger.info('ML Kit OCR constructor: TextRecognition=' + (this.TextRecognition ? 'OK' : 'NULL'));
   }
 
   async process(imageData, grid) {
+    logger.info('=== INICIO OCR ML KIT ===');
+    logger.info('imageData: ' + imageData.width + 'x' + imageData.height);
+    logger.info('grid: ' + grid.hLines.length + 'H, ' + grid.vLines.length + 'V');
+    
     if (!this.TextRecognition) {
-      logger.error('ML Kit TextRecognition no disponible');
+      logger.error('❌ ML Kit TextRecognition no disponible');
       return null;
     }
 
@@ -17,6 +22,7 @@ class MlkitOcr {
     const vLines = grid.vLines.slice().sort((a,b) => a-b);
     const hCount = hLines.length + 1;
     const vCount = vLines.length + 1;
+    logger.info('Matriz: ' + hCount + 'x' + vCount);
 
     // Canvas para rotaciones
     const canvas = document.createElement('canvas');
@@ -29,6 +35,7 @@ class MlkitOcr {
     let bestTextLen = 0;
 
     for (const angle of rotations) {
+      logger.info('  Probando rotación ' + angle + '°...');
       const rotated = angle === 0 ? imageData : this.rotateImage(imageData, angle, canvas, ctx);
       const blocks = await this.recognizeFullImage(rotated);
       const totalLen = blocks.reduce((s, b) => s + (b.text || '').length, 0);
@@ -42,7 +49,7 @@ class MlkitOcr {
       }
     }
 
-    logger.info('Mejor rotación: ' + bestRotation + '° (' + bestTextLen + ' chars)');
+    logger.info('✅ Mejor rotación: ' + bestRotation + '° (' + bestTextLen + ' chars)');
 
     // Mapear bloques a celdas usando la rejilla
     const matrix = [];
@@ -55,8 +62,8 @@ class MlkitOcr {
     for (const block of bestBlocks) {
       const bbox = block.boundingBox;
       if (!bbox) continue;
-      const cx = bbox.left + bbox.width / 2;
-      const cy = bbox.top + bbox.height / 2;
+      const cx = bbox.left + (bbox.right - bbox.left) / 2;
+      const cy = bbox.top + (bbox.bottom - bbox.top) / 2;
 
       // Buscar fila
       let row = 0;
@@ -76,7 +83,7 @@ class MlkitOcr {
     }
 
     const time = Date.now() - t0;
-    logger.info('OCR completado en ' + time + 'ms. Matriz: ' + hCount + 'x' + vCount);
+    logger.info('✅ OCR completado en ' + time + 'ms. Matriz: ' + hCount + 'x' + vCount);
     return { matrix, hCount, vCount, rotation: bestRotation, time };
   }
 
@@ -89,6 +96,7 @@ class MlkitOcr {
     const base64 = canvas.toDataURL('image/jpeg', 0.9);
     const { Filesystem } = window.Capacitor.Plugins;
     
+    logger.info('  Guardando imagen temporal...');
     await Filesystem.writeFile({
       path: 'temp_ocr.jpg',
       data: base64.split(',')[1],
@@ -97,7 +105,10 @@ class MlkitOcr {
     });
     
     const uri = await Filesystem.getUri({ path: 'temp_ocr.jpg', directory: 'CACHE' });
+    logger.info('  URI: ' + uri.uri);
+    
     const result = await this.TextRecognition.processImage({ path: uri.uri });
+    logger.info('  Resultado: ' + (result.blocks || []).length + ' bloques');
     return result.blocks || [];
   }
 

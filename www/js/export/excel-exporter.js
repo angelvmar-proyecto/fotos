@@ -1,45 +1,38 @@
 class ExcelExporter {
-  constructor() {
-    this.name = 'Excel Exporter';
-  }
-
   async export(matrix, filename) {
-    logger.info('Exportando a Excel: ' + filename + '...');
-    const t0 = Date.now();
+    if (!window.XLSX) {
+      logger.error('❌ XLSX no cargado');
+      return;
+    }
     
-    const XLSX = await import('xlsx');
-    const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.aoa_to_sheet(matrix);
+    logger.info('Exportando Excel: ' + filename + '...');
+    const wb = window.XLSX.utils.book_new();
+    const ws = window.XLSX.utils.aoa_to_sheet(matrix);
+    window.XLSX.utils.book_append_sheet(wb, ws, 'Datos');
     
-    XLSX.utils.book_append_sheet(wb, ws, 'Datos');
-    const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-    
-    const { Filesystem, Directory } = await import('@capacitor/filesystem');
-    const { Share } = await import('@capacitor/share');
-    
+    const wbout = window.XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
     const base64 = btoa(String.fromCharCode(...new Uint8Array(wbout)));
+    
+    const { Filesystem } = window.Capacitor.Plugins;
     const path = filename + '.xlsx';
     
     await Filesystem.writeFile({
       path: path,
       data: base64,
-      directory: Directory.Documents,
+      directory: 'DOCUMENTS',
       recursive: true
     });
     
-    const result = await Filesystem.getUri({ path: path, directory: Directory.Documents });
+    const result = await Filesystem.getUri({ path: path, directory: 'DOCUMENTS' });
+    logger.info('✅ Excel guardado: ' + result.uri);
     
+    const { Share } = window.Capacitor.Plugins;
     await Share.share({
-      title: 'Tabla Excel',
+      title: 'Tabla OCR',
       url: result.uri,
       dialogTitle: 'Compartir Excel'
     });
-    
-    const time = Date.now() - t0;
-    logger.info('Excel exportado en ' + time + 'ms: ' + result.uri);
-    
-    return result.uri;
+    logger.info('✅ Excel compartido');
   }
 }
-
 window.ExcelExporter = ExcelExporter;
