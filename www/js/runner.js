@@ -119,6 +119,20 @@ class AlgorithmRunner {
       }
     }
 
+
+    // Guardar para OCR manual
+    window.lastGrid = {
+      hLines: combinedLines.filter(l => l.angle === 0).map(l => l.y1),
+      vLines: combinedLines.filter(l => l.angle === 90).map(l => l.x1),
+      width: imageData.width,
+      height: imageData.height
+    };
+    window.lastImageData = imageData;
+    
+    // Habilitar botón OCR
+    const ocrBtn = document.getElementById('ocrButton');
+    if (ocrBtn) ocrBtn.disabled = false;
+
     return combinedResult;
   }
 

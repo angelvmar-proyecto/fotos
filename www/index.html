@@ -67,6 +67,7 @@ button:disabled{background:#555;}
 <button onclick="applySmartSelection()" class="btn-secondary">🧠 Selección Inteligente</button>
 <br><br>
 <button onclick="runAlgorithms()" id="runButton" disabled>🚀 Ejecutar</button>
+<button onclick="runOcr()" id="ocrButton" class="btn-secondary" disabled>🔍 Ejecutar OCR</button>
 <button onclick="optimizeSelected()" class="btn-secondary">🔧 Ajustar (anti-fantasmas)</button>
 <button onclick="resetLearning()" class="btn-danger">🧹 Borrar aprendizaje</button>
 <button onclick="cancelExecution()" id="cancelButton" class="btn-danger" style="display:none;">⏹️ Cancelar</button>
@@ -80,7 +81,39 @@ button:disabled{background:#555;}
 <button class="btn-secondary" onclick="clearLog()">🗑️ Limpiar Log</button>
 <div class="log-container" id="logContainer"></div>
 </div>
-<script src="js/utils/logger.js"></script>
+<script src="js/utils/logger.js">
+async function runOcr() {
+  if (!window.lastGrid || !window.lastImageData) {
+    logger.error('Primero ejecutá el diagnóstico de líneas');
+    return;
+  }
+  
+  if (!window.MlkitOcr) {
+    logger.error('ML Kit OCR no está cargado');
+    return;
+  }
+  
+  const ocrBtn = document.getElementById('ocrButton');
+  ocrBtn.disabled = true;
+  ocrBtn.textContent = '⏳ OCR en progreso...';
+  
+  try {
+    const ocr = new MlkitOcr();
+    const result = await ocr.process(window.lastImageData, window.lastGrid);
+    
+    if (result && window.ExcelExporter) {
+      const exporter = new ExcelExporter();
+      await exporter.export(result.matrix, 'tabla_' + Date.now());
+    }
+  } catch (e) {
+    logger.error('Error OCR: ' + e.message);
+  } finally {
+    ocrBtn.disabled = false;
+    ocrBtn.textContent = '🔍 Ejecutar OCR';
+  }
+}
+
+</script>
 <script src="js/utils/image-processor.js"></script>
 <script src="js/utils/preprocessor.js"></script>
 <script src="js/utils/line-validator.js"></script>

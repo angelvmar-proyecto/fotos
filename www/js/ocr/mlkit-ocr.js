@@ -1,17 +1,16 @@
 class MlkitOcr {
   constructor() {
     this.name = 'ML Kit OCR';
-    // Acceso global al plugin nativo para evitar errores de import sin bundler
-    this.TextRecognizer = window.Capacitor?.Plugins?.TextRecognizer;
+    this.TextRecognition = window.Capacitor?.Plugins?.TextRecognition;
   }
 
   async process(imageData, grid) {
-    if (!this.TextRecognizer) {
-      logger.error('ML Kit TextRecognizer no está disponible. Verifica npx cap sync android');
+    if (!this.TextRecognition) {
+      logger.error('ML Kit TextRecognition no disponible');
       return null;
     }
 
-    logger.info('Iniciando OCR ML Kit celda por celda (rotaciones -3, 0, +3)...');
+    logger.info('Iniciando OCR ML Kit celda por celda (-3°, 0°, +3°)...');
     const t0 = Date.now();
 
     const hLines = grid.hLines.slice().sort((a,b) => a-b);
@@ -20,9 +19,26 @@ class MlkitOcr {
     const vCount = vLines.length + 1;
     const matrix = [];
 
-    // Canvas temporal para rotaciones
+    // Guardar imagen completa en archivo temporal
     const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    canvas.width = imageData.width;
+    canvas.height = imageData.height;
+    canvas.getContext('2d').putImageData(imageData, 0, 0);
+    const fullImageBase64 = canvas.toDataURL('image/jpeg', 0.9);
+    
+    const { Filesystem, Directory } = window.Capacitor.Plugins;
+    const tempPath = 'temp_ocr.jpg';
+    await Filesystem.writeFile({
+      path: tempPath,
+      data: fullImageBase64.split(',')[1],
+      directory: Directory.Cache,
+      recursive: true
+    });
+    const tempUri = await Filesystem.getUri({ path: tempPath, directory: Directory.Cache });
+
+    // Canvas temporal para rotaciones
+    const rotCanvas = document.createElement('canvas');
+    const rotCtx = rotCanvas.getContext('2d', { willReadFrequently: true });
 
     for (let r = 0; r < hCount; r++) {
       const rowTexts = [];
@@ -35,7 +51,7 @@ class MlkitOcr {
         const x2 = c === vCount - 1 ? imageData.width : vLines[c];
         const cellW = x2 - x1;
 
-        // Recortar celda original
+        // Recortar celda
         const cellImg = this.cropImage(imageData, x1, y1, cellW, cellH);
         
         let bestText = '';
@@ -43,24 +59,33 @@ class MlkitOcr {
 
         // Probar 3 rotaciones: -3, 0, +3
         for (const angle of [-3, 0, 3]) {
-          const rotated = angle === 0 ? cellImg : this.rotateImage(cellImg, angle, canvas, ctx);
+          const rotated = angle === 0 ? cellImg : this.rotateImage(cellImg, angle, rotCanvas, rotCtx);
           
-          // Convertir a base64 para ML Kit
-          const tempCanvas = document.createElement('canvas');
-          tempCanvas.width = rotated.width;
-          tempCanvas.height = rotated.height;
-          tempCanvas.getContext('2d').putImageData(rotated, 0, 0);
-          const base64 = tempCanvas.toDataURL('image/jpeg', 0.8);
+          // Guardar celda rotada en archivo temporal
+          const cellCanvas = document.createElement('canvas');
+          cellCanvas.width = rotated.width;
+          cellCanvas.height = rotated.height;
+          cellCanvas.getContext('2d').putImageData(rotated, 0, 0);
+          const cellBase64 = cellCanvas.toDataURL('image/jpeg', 0.9);
+          
+          const cellPath = `cell_${r}_${c}_${angle}.jpg`;
+          await Filesystem.writeFile({
+            path: cellPath,
+            data: cellBase64.split(',')[1],
+            directory: Directory.Cache,
+            recursive: true
+          });
+          const cellUri = await Filesystem.getUri({ path: cellPath, directory: Directory.Cache });
 
           try {
-            const result = await this.TextRecognizer.recognize({ image: base64 });
+            const result = await this.TextRecognition.processImage({ path: cellUri.uri });
             const text = result.text || '';
             if (text.length > bestLen) {
               bestLen = text.length;
               bestText = text.trim();
             }
           } catch (e) {
-            // Ignorar errores de celdas vacías
+            // Celda vacía o error
           }
         }
         rowTexts.push(bestText);
@@ -90,7 +115,6 @@ class MlkitOcr {
     const temp = document.createElement('canvas');
     temp.width = imgData.width; temp.height = imgData.height;
     temp.getContext('2d').putImageData(imgData, 0, 0);
-    
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.translate(canvas.width / 2, canvas.height / 2);
     ctx.rotate(angle * Math.PI / 180);
