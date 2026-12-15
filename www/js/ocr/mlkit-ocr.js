@@ -26,7 +26,8 @@ class MlkitOcr {
     canvas.getContext('2d').putImageData(imageData, 0, 0);
     const fullImageBase64 = canvas.toDataURL('image/jpeg', 0.9);
     
-    const { Filesystem, Directory } = window.Capacitor.Plugins;
+    const Filesystem = window.Capacitor.Plugins.Filesystem;
+    const Directory = Filesystem.Directory;
     const tempPath = 'temp_ocr.jpg';
     await Filesystem.writeFile({
       path: tempPath,
