@@ -22,6 +22,12 @@ jobs:
       - name: Add Android platform
         run: npx cap add android
 
+      - name: Fix Java version in Gradle files
+        run: |
+          sed -i 's/sourceCompatibility JavaVersion.VERSION_21/sourceCompatibility JavaVersion.VERSION_17/g' android/app/build.gradle
+          sed -i 's/targetCompatibility JavaVersion.VERSION_21/targetCompatibility JavaVersion.VERSION_17/g' android/app/build.gradle
+          sed -i 's/JavaVersion.VERSION_21/JavaVersion.VERSION_17/g' android/app/build.gradle
+
       - name: Sync web assets
         run: npx cap sync android
 
