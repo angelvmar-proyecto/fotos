@@ -101,26 +101,8 @@ class AlgorithmRunner {
         if (name === "Echo Radar") algo.lastResult = combinedResult;
 
 
-    // === OCR AUTOMATICO + EXCEL ===
-    if (window.MlkitOcr && window.ExcelExporter && combinedResult.lines.length > 0) {
-      try {
-        const grid = {
-          hLines: combinedLines.filter(l => l.angle === 0).map(l => l.y1),
-          vLines: combinedLines.filter(l => l.angle === 90).map(l => l.x1),
-          width: imageData.width,
-          height: imageData.height
-        };
-        const ocr = new MlkitOcr();
-        const ocrResult = await ocr.process(imageData, grid);
-        const exporter = new ExcelExporter();
-        await exporter.export(ocrResult.matrix, 'tabla_' + Date.now());
-      } catch (e) {
-        logger.error('Error OCR/Excel: ' + e.message);
-      }
-    }
 
-
-    // Guardar para OCR manual
+    // Guardar rejilla del MEJOR algoritmo para OCR
     window.lastGrid = {
       hLines: combinedLines.filter(l => l.angle === 0).map(l => l.y1),
       vLines: combinedLines.filter(l => l.angle === 90).map(l => l.x1),
@@ -129,7 +111,6 @@ class AlgorithmRunner {
     };
     window.lastImageData = imageData;
     
-    // Habilitar botón OCR
     const ocrBtn = document.getElementById('ocrButton');
     if (ocrBtn) ocrBtn.disabled = false;
 
