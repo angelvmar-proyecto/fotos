@@ -175,12 +175,9 @@ async function runOcr() {
     if (result) {
       window.lastOcrResult = result;
       ocrUI.showPanel(); showTab('ocr');
-      ocrUI.drawMatrix(result.matrix);
+      ocrUI.buildMatrix(result.matrix);
       
-      if (window.ExcelExporter) {
-        var exporter = new ExcelExporter();
-        await exporter.export(result.matrix, 'tabla_' + Date.now());
-      }
+      // No exporta solo: el usuario toca "Descargar Excel" cuando quiera
     } else {
       logger.error('❌ OCR devolvió null');
     }
@@ -314,12 +311,13 @@ function clearLog() {
 }
 
 function downloadExcel() {
-  if (!window.lastOcrResult) {
+  if (!window.lastOcrResult || !ocrUI) {
     logger.error('No hay resultado OCR');
     return;
   }
-  var exporter = new ExcelExporter();
-  exporter.export(window.lastOcrResult.matrix, 'tabla_' + Date.now());
+  var data = ocrUI.getEditedMatrix();
+  logger.info('📥 Exportando ' + data.length + ' filas (incluye tus ediciones)...');
+  new ExcelExporter().export(data, 'tabla_' + Date.now());
 }
 
 function copyToClipboard() {
@@ -327,7 +325,7 @@ function copyToClipboard() {
     logger.error('No hay resultado OCR');
     return;
   }
-  var text = window.lastOcrResult.matrix.map(function(row) {
+  var text = ocrUI.getEditedMatrix().map(function(row) {
     return row.join('\t');
   }).join('\n');
   navigator.clipboard.writeText(text).then(function() {
