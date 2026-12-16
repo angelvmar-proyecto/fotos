@@ -52,7 +52,29 @@
 </head>
 <body>
   
+
 <h2>🔍 Detectores de Tablas</h2>
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="showTab('diag')">🔍 Diagnóstico</button>
+  <button class="tab-btn" onclick="showTab('ocr')">📊 OCR / Excel</button>
+</div>
+<div id="tab-ocr" class="tab-content">
+  <div class="panel">
+    <button onclick="runOcr()" id="ocrButton2" class="btn-secondary">🔍 Ejecutar OCR</button>
+  </div>
+  <div class="panel" id="ocrPanel" style="display:none;">
+    <h3>📊 Resultado OCR</h3>
+    <div id="ocrTableWrap"></div>
+    <div class="ocr-toolbar">
+      <button onclick="downloadExcel()" class="btn-secondary">📥 Descargar Excel</button>
+      <button onclick="copyToClipboard()" class="btn-secondary">📋 Copiar texto</button>
+      <button onclick="ocrUI.autoFitColumns()" class="btn-secondary">🔧 Auto ancho</button>
+      <button onclick="ocrUI.zoomColumns(1.3)" class="btn-secondary">➕ Ancho</button>
+      <button onclick="ocrUI.zoomColumns(0.77)" class="btn-secondary">➖ Ancho</button>
+    </div>
+  </div>
+</div>
+<div id="tab-diag" class="tab-content active">
 <div class="tab-bar">
   <button class="tab-btn active" onclick="showTab('diag')">🔍 Diagnóstico</button>
   <button class="tab-btn" onclick="showTab('ocr')">📊 OCR / Excel</button>
@@ -122,6 +144,7 @@
 
   <!-- Panel Log -->
   </div>
+</div>
 <div class="panel">
     <h3>📝 Log</h3>
     <button class="btn-secondary" onclick="copyLog()">📋 Copiar Log</button>

@@ -6,85 +6,82 @@ class MlkitOcr {
   }
 
   async process(imageData, grid) {
-    logger.info('=== INICIO OCR ML KIT ===');
-    logger.info('imageData: ' + imageData.width + 'x' + imageData.height);
-    logger.info('grid: ' + grid.hLines.length + 'H, ' + grid.vLines.length + 'V');
-    
+    logger.info('=== INICIO OCR ML KIT (3 rotaciones complementarias por celda) ===');
     if (!this.TextRecognition) {
       logger.error('❌ ML Kit TextRecognition no disponible');
       return null;
     }
 
-    logger.info('Iniciando OCR ML Kit (imagen completa, 3 rotaciones: -3°, 0°, +3°)...');
     const t0 = Date.now();
-
     const hLines = grid.hLines.slice().sort((a,b) => a-b);
     const vLines = grid.vLines.slice().sort((a,b) => a-b);
     const hCount = hLines.length + 1;
     const vCount = vLines.length + 1;
     logger.info('Matriz: ' + hCount + 'x' + vCount);
 
-    // Canvas para rotaciones
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
-
-    // Probar 3 rotaciones y elegir la que más texto detecta
     const rotations = [-3, 0, 3];
-    let bestRotation = 0;
-    let bestBlocks = [];
-    let bestTextLen = 0;
+    const matrices = [];
 
+    // 1) Procesar cada rotación y mapear a celdas
     for (const angle of rotations) {
-      logger.info('  Probando rotación ' + angle + '°...');
+      logger.info('  Rotación ' + angle + '°...');
       const rotated = angle === 0 ? imageData : this.rotateImage(imageData, angle, canvas, ctx);
       const blocks = await this.recognizeFullImage(rotated);
-      const totalLen = blocks.reduce((s, b) => s + (b.text || '').length, 0);
-      
-      logger.info('  Rotación ' + angle + '°: ' + totalLen + ' chars, ' + blocks.length + ' bloques');
-      
-      if (totalLen > bestTextLen) {
-        bestTextLen = totalLen;
-        bestRotation = angle;
-        bestBlocks = blocks;
+      logger.info('    -> ' + blocks.length + ' bloques detectados');
+
+      const matrix = [];
+      for (let r = 0; r < hCount; r++) {
+        const row = [];
+        for (let c = 0; c < vCount; c++) row.push('');
+        matrix.push(row);
       }
+
+      for (const b of blocks) {
+        if (!b.boundingBox || !(b.text || '').trim()) continue;
+        const bbox = b.boundingBox;
+        const cx = bbox.left + (bbox.right - bbox.left) / 2;
+        const cy = bbox.top + (bbox.bottom - bbox.top) / 2;
+        let row = 0;
+        for (let i = 0; i < hLines.length; i++) if (cy > hLines[i]) row = i + 1;
+        let col = 0;
+        for (let i = 0; i < vLines.length; i++) if (cx > vLines[i]) col = i + 1;
+        if (row >= 0 && row < hCount && col >= 0 && col < vCount) {
+          const existing = matrix[row][col];
+          matrix[row][col] = existing ? existing + ' ' + b.text : b.text;
+        }
+      }
+      matrices.push(matrix);
     }
 
-    logger.info('✅ Mejor rotación: ' + bestRotation + '° (' + bestTextLen + ' chars)');
-
-    // Mapear bloques a celdas usando la rejilla
-    const matrix = [];
+    // 2) Combinar las 3 matrices celda por celda
+    const finalMatrix = [];
     for (let r = 0; r < hCount; r++) {
       const row = [];
-      for (let c = 0; c < vCount; c++) row.push('');
-      matrix.push(row);
-    }
-
-    for (const block of bestBlocks) {
-      const bbox = block.boundingBox;
-      if (!bbox) continue;
-      const cx = bbox.left + (bbox.right - bbox.left) / 2;
-      const cy = bbox.top + (bbox.bottom - bbox.top) / 2;
-
-      // Buscar fila
-      let row = 0;
-      for (let i = 0; i < hLines.length; i++) {
-        if (cy > hLines[i]) row = i + 1;
+      for (let c = 0; c < vCount; c++) {
+        const texts = matrices.map(m => m[r][c]).filter(t => t && t.trim());
+        row.push(this.getBestText(texts));
       }
-      // Buscar columna
-      let col = 0;
-      for (let i = 0; i < vLines.length; i++) {
-        if (cx > vLines[i]) col = i + 1;
-      }
-
-      if (row >= 0 && row < hCount && col >= 0 && col < vCount) {
-        const existing = matrix[row][col];
-        matrix[row][col] = existing ? existing + ' ' + block.text : block.text;
-      }
+      finalMatrix.push(row);
     }
 
     const time = Date.now() - t0;
     logger.info('✅ OCR completado en ' + time + 'ms. Matriz: ' + hCount + 'x' + vCount);
-    return { matrix, hCount, vCount, rotation: bestRotation, time };
+    return { matrix: finalMatrix, hCount, vCount, time };
+  }
+
+  // Elige el texto más completo/largo (corrige símbolos raros por letras)
+  getBestText(texts) {
+    if (!texts.length) return '';
+    if (texts.length === 1) return texts[0];
+    const unique = [...new Set(texts)];
+    if (unique.length === 1) return unique[0];
+    let best = unique[0];
+    for (let i = 1; i < unique.length; i++) {
+      if (unique[i].length > best.length) best = unique[i];
+    }
+    return best;
   }
 
   async recognizeFullImage(imageData) {
@@ -92,23 +89,11 @@ class MlkitOcr {
     canvas.width = imageData.width;
     canvas.height = imageData.height;
     canvas.getContext('2d').putImageData(imageData, 0, 0);
-    
     const base64 = canvas.toDataURL('image/jpeg', 0.9);
     const { Filesystem } = window.Capacitor.Plugins;
-    
-    logger.info('  Guardando imagen temporal...');
-    await Filesystem.writeFile({
-      path: 'temp_ocr.jpg',
-      data: base64.split(',')[1],
-      directory: 'CACHE',
-      recursive: true
-    });
-    
+    await Filesystem.writeFile({ path: 'temp_ocr.jpg', data: base64.split(',')[1], directory: 'CACHE', recursive: true });
     const uri = await Filesystem.getUri({ path: 'temp_ocr.jpg', directory: 'CACHE' });
-    logger.info('  URI: ' + uri.uri);
-    
     const result = await this.TextRecognition.processImage({ path: uri.uri });
-    logger.info('  Resultado: ' + (result.blocks || []).length + ' bloques');
     return result.blocks || [];
   }
 

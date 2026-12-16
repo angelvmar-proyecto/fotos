@@ -34,7 +34,6 @@ class OcrUI {
     const table = this.wrap.querySelector('#ocrTable');
     table.style.width = (cols * defW) + 'px';
 
-    // Resize de columnas con pointer events (dedo + mouse)
     const colEls = Array.from(table.querySelectorAll('col'));
     let resizing = null;
     table.querySelectorAll('.col-resize').forEach(handle => {
@@ -60,7 +59,6 @@ class OcrUI {
     logger.info('📋 Tabla OCR: ' + rows + 'x' + cols + ' (arrastrá los bordes de las columnas)');
   }
 
-  // Lee la matriz actual del DOM (incluye ediciones)
   getEditedMatrix() {
     const table = this.wrap.querySelector('#ocrTable');
     if (!table) return this.matrix;
