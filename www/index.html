@@ -1,42 +1,40 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Detectores de Tablas</title>
-  <style>
-    body{font-family:sans-serif;background:#1a1a1a;color:#e0e0e0;padding:15px;margin:0;}
-    .panel{background:#2a2a2a;border-radius:8px;padding:15px;margin-bottom:15px;box-shadow:0 2px 8px rgba(0,0,0,.3);}
-    h2{text-align:center;color:#4CAF50;margin-bottom:20px;}
-    h3{color:#4CAF50;margin-top:0;}
-    button{background:#4CAF50;color:#fff;border:none;padding:12px 20px;border-radius:6px;margin:5px;font-size:14px;}
-    button:disabled{background:#555;}
-    .btn-secondary{background:#2196F3;}
-    .btn-danger{background:#f44336;}
-    .btn-optimize{background:#FF9800;padding:6px 12px;font-size:12px;margin-left:10px;}
-    #canvasContainer{position:relative;width:100%;height:420px;background:#000;border:2px solid #444;margin-bottom:15px;overflow:hidden;border-radius:4px;}
-    #mainCanvas{display:block;touch-action:none;}
-    .canvas-controls{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:5px;z-index:10;}
-    .canvas-controls button{padding:8px 12px;font-size:16px;background:rgba(76,175,80,.9);margin:0;}
-    .log-container{max-height:320px;overflow-y:auto;background:#111;padding:10px;font-family:monospace;font-size:12px;border-radius:4px;border:1px solid #333;}
-    .checkbox-item{margin:8px 0;padding:10px;background:#333;border-radius:4px;display:flex;align-items:center;justify-content:space-between;}
-    .checkbox-item div{display:flex;align-items:center;gap:10px;flex:1;}
-    .checkbox-item input[type="checkbox"]{width:18px;height:18px;}
-    .checkbox-item label{flex:1;}
-    .color-dot{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:middle;}
-    #statusIndicator{display:none;padding:12px;background:#333;border-radius:6px;margin:10px 0;text-align:center;font-weight:bold;color:#4CAF50;border-left:4px solid #4CAF50;}
-    .layer-toggle{display:inline-block;padding:8px 12px;margin:5px;background:#333;border-radius:4px;}
-    .layer-toggle.inactive{opacity:.35;}
-    #diagnosisBox{background:#333;border-left:4px solid #FFD700;padding:12px;border-radius:4px;margin-top:10px;font-size:14px;line-height:1.6;display:none;}
-    #analysisBox{background:#1e3a5f;border-left:4px solid #2196F3;padding:12px;border-radius:4px;margin-top:10px;font-size:13px;line-height:1.5;display:none;}
-    #imgInfo{margin-left:10px;color:#999;font-size:13px;}
-    
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Detectores de Tablas</title>
+<style>
+body{font-family:sans-serif;background:#1a1a1a;color:#e0e0e0;padding:15px;margin:0;}
+.panel{background:#2a2a2a;border-radius:8px;padding:15px;margin-bottom:15px;box-shadow:0 2px 8px rgba(0,0,0,.3);}
+h2{text-align:center;color:#4CAF50;margin-bottom:20px;}
+h3{color:#4CAF50;margin-top:0;}
+button{background:#4CAF50;color:#fff;border:none;padding:12px 20px;border-radius:6px;margin:5px;font-size:14px;}
+button:disabled{background:#555;}
+.btn-secondary{background:#2196F3;}
+.btn-danger{background:#f44336;}
+.btn-optimize{background:#FF9800;padding:6px 12px;font-size:12px;margin-left:10px;}
+#canvasContainer{position:relative;width:100%;height:420px;background:#000;border:2px solid #444;margin-bottom:15px;overflow:hidden;border-radius:4px;}
+#mainCanvas{display:block;touch-action:none;}
+.canvas-controls{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:5px;z-index:10;}
+.canvas-controls button{padding:8px 12px;font-size:16px;background:rgba(76,175,80,.9);margin:0;}
+.log-container{max-height:320px;overflow-y:auto;background:#111;padding:10px;font-family:monospace;font-size:12px;border-radius:4px;border:1px solid #333;}
+.checkbox-item{margin:8px 0;padding:10px;background:#333;border-radius:4px;display:flex;align-items:center;justify-content:space-between;}
+.checkbox-item div{display:flex;align-items:center;gap:10px;flex:1;}
+.checkbox-item input[type="checkbox"]{width:18px;height:18px;}
+.checkbox-item label{flex:1;}
+.color-dot{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:middle;}
+#statusIndicator{display:none;padding:12px;background:#333;border-radius:6px;margin:10px 0;text-align:center;font-weight:bold;color:#4CAF50;border-left:4px solid #4CAF50;}
+.layer-toggle{display:inline-block;padding:8px 12px;margin:5px;background:#333;border-radius:4px;}
+.layer-toggle.inactive{opacity:.35;}
+#diagnosisBox{background:#333;border-left:4px solid #FFD700;padding:12px;border-radius:4px;margin-top:10px;font-size:14px;line-height:1.6;display:none;}
+#analysisBox{background:#1e3a5f;border-left:4px solid #2196F3;padding:12px;border-radius:4px;margin-top:10px;font-size:13px;line-height:1.5;display:none;}
+#imgInfo{margin-left:10px;color:#999;font-size:13px;}
 .tab-bar{display:flex;gap:8px;margin-bottom:15px;}
 .tab-btn{flex:1;padding:12px;border:none;border-radius:6px;background:#333;color:#e0e0e0;font-size:14px;cursor:pointer;}
 .tab-btn.active{background:#4CAF50;color:#fff;font-weight:bold;}
 .tab-content{display:none;}
 .tab-content.active{display:block;}
-
 #ocrTableWrap{overflow:auto;max-height:60vh;border:1px solid #444;background:#fff;border-radius:4px;}
 #ocrTable{border-collapse:collapse;table-layout:fixed;font-size:12px;color:#000;}
 #ocrTable th,#ocrTable td{border:1px solid #bbb;padding:4px 6px;vertical-align:top;overflow:hidden;white-space:pre-wrap;word-break:break-word;}
@@ -47,17 +45,55 @@
 .col-resize:hover,.col-resize.active{background:#2196F3;}
 .ocr-toolbar{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;}
 .ocr-toolbar button{padding:8px 12px;font-size:12px;}
-
-  </style>
+</style>
 </head>
 <body>
-  
-
 <h2>🔍 Detectores de Tablas</h2>
+
 <div class="tab-bar">
   <button class="tab-btn active" onclick="showTab('diag')">🔍 Diagnóstico</button>
   <button class="tab-btn" onclick="showTab('ocr')">📊 OCR / Excel</button>
 </div>
+
+<div id="tab-diag" class="tab-content active">
+  <div class="panel">
+    <button onclick="document.getElementById('imageInput').click()">📷 Seleccionar Imagen</button>
+    <input type="file" id="imageInput" accept="image/*" style="display:none;">
+    <span id="imgInfo"></span>
+  </div>
+  <div class="panel">
+    <h3>🎨 Visualización (pellizca para zoom)</h3>
+    <div id="canvasContainer">
+      <canvas id="mainCanvas"></canvas>
+      <div class="canvas-controls">
+        <button onclick="canvasManager.zoomIn()">➕</button>
+        <button onclick="canvasManager.zoomOut()">➖</button>
+        <button onclick="canvasManager.reset()">🔄</button>
+      </div>
+    </div>
+    <div id="layerControls"></div>
+  </div>
+  <div class="panel">
+    <h3>⚙️ Algoritmos</h3>
+    <div class="checkbox-item"><div><input type="checkbox" id="algo_profile" value="Profile Projection" checked><span class="color-dot" style="background:#FFFF00;"></span><label for="algo_profile">Profile Projection</label></div><button class="btn-optimize" onclick="optimizeAlgorithm('profile')">🔧</button></div>
+    <div class="checkbox-item"><div><input type="checkbox" id="algo_echo" value="Echo Radar" checked><span class="color-dot" style="background:#00BFFF;"></span><label for="algo_echo">Echo Radar</label></div><button class="btn-optimize" onclick="optimizeAlgorithm('echo')">🔧</button></div>
+    <div class="checkbox-item"><div><input type="checkbox" id="algo_echoLuz" value="Echo Radar (Luz)" checked><span class="color-dot" style="background:#FF00FF;"></span><label for="algo_echoLuz">Echo Radar (Luz)</label></div><button class="btn-optimize" onclick="optimizeAlgorithm('echoLuz')">🔧</button></div>
+    <div class="checkbox-item"><div><input type="checkbox" id="algo_enhancer" value="Line Enhancer" checked><span class="color-dot" style="background:#00FFFF;"></span><label for="algo_enhancer">Line Enhancer</label></div><button class="btn-optimize" onclick="optimizeAlgorithm('enhancer')">🔧</button></div>
+    <br>
+    <button onclick="selectAll()">✅ Todos</button>
+    <button onclick="deselectAll()">❌ Ninguno</button>
+    <button onclick="applySmartSelection()" class="btn-secondary">🧠 Selección Inteligente</button>
+    <br><br>
+    <button onclick="runAlgorithms()" id="runButton" disabled>🚀 Ejecutar</button>
+    <button onclick="optimizeSelected()" class="btn-secondary">🔧 Ajustar</button>
+    <button onclick="resetLearning()" class="btn-danger">🧹 Borrar aprendizaje</button>
+    <button onclick="cancelExecution()" id="cancelButton" class="btn-danger" style="display:none;">⏹️ Cancelar</button>
+    <div id="statusIndicator"></div>
+    <div id="analysisBox"></div>
+    <div id="diagnosisBox"></div>
+  </div>
+</div>
+
 <div id="tab-ocr" class="tab-content">
   <div class="panel">
     <button onclick="runOcr()" id="ocrButton2" class="btn-secondary">🔍 Ejecutar OCR</button>
@@ -74,110 +110,39 @@
     </div>
   </div>
 </div>
-<div id="tab-diag" class="tab-content active">
-<div class="tab-bar">
-  <button class="tab-btn active" onclick="showTab('diag')">🔍 Diagnóstico</button>
-  <button class="tab-btn" onclick="showTab('ocr')">📊 OCR / Excel</button>
-</div>
-<div id="tab-ocr" class="tab-content">
-  <div class="panel">
-    <button onclick="runOcr()" id="ocrButton2" class="btn-secondary">🔍 Ejecutar OCR</button>
-  </div>
-  </div>
-<div id="tab-diag" class="tab-content active">
 
-  <!-- Panel OCR/Excel -->
-  <div class="panel" id="ocrPanel" style="display:none;">
-    <h3>📊 Resultado OCR</h3>
-    <div id="ocrTableWrap"></div>
-    <div class="ocr-toolbar">
-  <button onclick="downloadExcel()" class="btn-secondary">📥 Descargar Excel</button>
-  <button onclick="copyToClipboard()" class="btn-secondary">📋 Copiar texto</button>
-  <button onclick="ocrUI.autoFitColumns()" class="btn-secondary">🔧 Auto ancho</button>
-  <button onclick="ocrUI.zoomColumns(1.3)" class="btn-secondary">➕ Ancho</button>
-  <button onclick="ocrUI.zoomColumns(0.77)" class="btn-secondary">➖ Ancho</button>
-</div>
-  </div>
-
-  <!-- Panel Imagen -->
-  <div class="panel">
-    <button onclick="document.getElementById('imageInput').click()">📷 Seleccionar Imagen</button>
-    <input type="file" id="imageInput" accept="image/*" style="display:none;">
-    <span id="imgInfo"></span>
-  </div>
-
-  <!-- Panel Visualización -->
-  <div class="panel">
-    <h3>🎨 Visualización (pellizca para zoom)</h3>
-    <div id="canvasContainer">
-      <canvas id="mainCanvas"></canvas>
-      <div class="canvas-controls">
-        <button onclick="canvasManager.zoomIn()">➕</button>
-        <button onclick="canvasManager.zoomOut()">➖</button>
-        <button onclick="canvasManager.reset()">🔄</button>
-      </div>
-    </div>
-    <div id="layerControls"></div>
-  </div>
-
-  <!-- Panel Algoritmos -->
-  <div class="panel">
-    <h3>⚙️ Algoritmos</h3>
-    <div class="checkbox-item"><div><input type="checkbox" id="algo_profile" value="Profile Projection" checked><span class="color-dot" style="background:#FFFF00;"></span><label for="algo_profile">Profile Projection</label></div><button class="btn-optimize" onclick="optimizeAlgorithm('profile')">🔧</button></div>
-    <div class="checkbox-item"><div><input type="checkbox" id="algo_echo" value="Echo Radar" checked><span class="color-dot" style="background:#00BFFF;"></span><label for="algo_echo">Echo Radar</label></div><button class="btn-optimize" onclick="optimizeAlgorithm('echo')">🔧</button></div>
-    <div class="checkbox-item"><div><input type="checkbox" id="algo_echoLuz" value="Echo Radar (Luz)" checked><span class="color-dot" style="background:#FF00FF;"></span><label for="algo_echoLuz">Echo Radar (Luz)</label></div><button class="btn-optimize" onclick="optimizeAlgorithm('echoLuz')">🔧</button></div>
-    <div class="checkbox-item"><div><input type="checkbox" id="algo_enhancer" value="Line Enhancer" checked><span class="color-dot" style="background:#00FFFF;"></span><label for="algo_enhancer">Line Enhancer</label></div><button class="btn-optimize" onclick="optimizeAlgorithm('enhancer')">🔧</button></div>
-    <br>
-    <button onclick="selectAll()">✅ Todos</button>
-    <button onclick="deselectAll()">❌ Ninguno</button>
-    <button onclick="applySmartSelection()" class="btn-secondary">🧠 Selección Inteligente</button>
-    <br><br>
-    <button onclick="runAlgorithms()" id="runButton" disabled>🚀 Ejecutar</button>
-    
-    <button onclick="optimizeSelected()" class="btn-secondary">🔧 Ajustar</button>
-    <button onclick="resetLearning()" class="btn-danger">🧹 Borrar aprendizaje</button>
-    <button onclick="cancelExecution()" id="cancelButton" class="btn-danger" style="display:none;">⏹️ Cancelar</button>
-    <div id="statusIndicator"></div>
-    <div id="analysisBox"></div>
-    <div id="diagnosisBox"></div>
-  </div>
-
-  <!-- Panel Log -->
-  </div>
-</div>
 <div class="panel">
-    <h3>📝 Log</h3>
-    <button class="btn-secondary" onclick="copyLog()">📋 Copiar Log</button>
-    <button class="btn-secondary" onclick="clearLog()">🗑️ Limpiar Log</button>
-    <div class="log-container" id="logContainer"></div>
-  </div>
+  <h3>📝 Log</h3>
+  <button class="btn-secondary" onclick="copyLog()">📋 Copiar Log</button>
+  <button class="btn-secondary" onclick="clearLog()">🗑️ Limpiar Log</button>
+  <div class="log-container" id="logContainer"></div>
+</div>
 
-  <!-- Scripts -->
-  <script src="js/utils/logger.js"></script>
-  <script src="js/app/ui.js"></script>
-  <script src="js/app/ocr-ui.js"></script>
-  <script src="js/utils/image-processor.js"></script>
-  <script src="js/utils/preprocessor.js"></script>
-  <script src="js/utils/line-validator.js"></script>
-  <script src="js/utils/line-detection-standards.js"></script>
-  <script src="js/utils/line-post-processor.js"></script>
-  <script src="js/utils/learning-system.js"></script>
-  <script src="js/algorithms/line-enhancer.js"></script>
-  <script src="js/utils/text-remover.js"></script>
-  <script src="js/visualization/canvas-manager.js"></script>
-  <script src="js/algorithms/profile-projection.js"></script>
-  <script src="js/algorithms/morphological.js"></script>
-  <script src="js/algorithms/echo-radar.js"></script>
-  <script src="js/algorithms/echo-radar-luz.js"></script>
-  <script src="js/algorithms/lattice-radar.js"></script>
-  <script src="js/algorithms/fourier.js"></script>
-  <script src="js/algorithms/ridge-detector.js"></script>
-  <script src="js/runner.js"></script>
-  <script src="js/diagnosis/adaptive-diagnosis.js"></script>
-  <script src="js/diagnosis/smart-analyzer.js"></script>
-  <script src="js/ocr/mlkit-ocr.js"></script>
-  <script src="js/export/excel-exporter.js"></script>
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
-  <script src="js/app/main.js"></script>
+<script src="js/utils/logger.js"></script>
+<script src="js/app/ui.js"></script>
+<script src="js/app/ocr-ui.js"></script>
+<script src="js/utils/image-processor.js"></script>
+<script src="js/utils/preprocessor.js"></script>
+<script src="js/utils/line-validator.js"></script>
+<script src="js/utils/line-detection-standards.js"></script>
+<script src="js/utils/line-post-processor.js"></script>
+<script src="js/utils/learning-system.js"></script>
+<script src="js/algorithms/line-enhancer.js"></script>
+<script src="js/utils/text-remover.js"></script>
+<script src="js/visualization/canvas-manager.js"></script>
+<script src="js/algorithms/profile-projection.js"></script>
+<script src="js/algorithms/morphological.js"></script>
+<script src="js/algorithms/echo-radar.js"></script>
+<script src="js/algorithms/echo-radar-luz.js"></script>
+<script src="js/algorithms/lattice-radar.js"></script>
+<script src="js/algorithms/fourier.js"></script>
+<script src="js/algorithms/ridge-detector.js"></script>
+<script src="js/runner.js"></script>
+<script src="js/diagnosis/adaptive-diagnosis.js"></script>
+<script src="js/diagnosis/smart-analyzer.js"></script>
+<script src="js/ocr/mlkit-ocr.js"></script>
+<script src="js/export/excel-exporter.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+<script src="js/app/main.js"></script>
 </body>
 </html>

@@ -61,7 +61,7 @@ function handleImageLoad(ev) {
       setTimeout(function() {
         canvasManager.loadImage(currentImageData);
         ui.setRunButton(true);
-        ui.setOcrButton(true);
+        try { ui.setOcrButton(true); } catch(e) {}
         ui.setImgInfo(img.width + 'x' + img.height);
         logger.info('Imagen cargada: ' + img.width + 'x' + img.height);
       }, 80);

@@ -6,7 +6,7 @@ class MlkitOcr {
   }
 
   async process(imageData, grid) {
-    logger.info('=== INICIO OCR ML KIT (3 rotaciones complementarias por celda) ===');
+    logger.info('=== INICIO OCR ML KIT (3 rotaciones complementarias) ===');
     if (!this.TextRecognition) {
       logger.error('❌ ML Kit TextRecognition no disponible');
       return null;
@@ -17,19 +17,20 @@ class MlkitOcr {
     const vLines = grid.vLines.slice().sort((a,b) => a-b);
     const hCount = hLines.length + 1;
     const vCount = vLines.length + 1;
-    logger.info('Matriz: ' + hCount + 'x' + vCount);
+    const W = imageData.width;
+    const H = imageData.height;
+    logger.info('Matriz: ' + hCount + 'x' + vCount + ' Imagen: ' + W + 'x' + H);
 
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     const rotations = [-3, 0, 3];
     const matrices = [];
 
-    // 1) Procesar cada rotación y mapear a celdas
     for (const angle of rotations) {
       logger.info('  Rotación ' + angle + '°...');
       const rotated = angle === 0 ? imageData : this.rotateImage(imageData, angle, canvas, ctx);
       const blocks = await this.recognizeFullImage(rotated);
-      logger.info('    -> ' + blocks.length + ' bloques detectados');
+      logger.info('    -> ' + blocks.length + ' bloques');
 
       const matrix = [];
       for (let r = 0; r < hCount; r++) {
@@ -38,30 +39,40 @@ class MlkitOcr {
         matrix.push(row);
       }
 
+      // Transformar coordenadas de bloques del sistema rotado al original
       for (const b of blocks) {
         if (!b.boundingBox || !(b.text || '').trim()) continue;
-        const bbox = b.boundingBox;
-        const cx = bbox.left + (bbox.right - bbox.left) / 2;
-        const cy = bbox.top + (bbox.bottom - bbox.top) / 2;
+        const orig = this.inverseRotateBox(b.boundingBox, angle, W, H);
+        const cx = orig.left + (orig.right - orig.left) / 2;
+        const cy = orig.top + (orig.bottom - orig.top) / 2;
+
+        if (cx < 0 || cx >= W || cy < 0 || cy >= H) continue;
+
         let row = 0;
         for (let i = 0; i < hLines.length; i++) if (cy > hLines[i]) row = i + 1;
         let col = 0;
         for (let i = 0; i < vLines.length; i++) if (cx > vLines[i]) col = i + 1;
+
         if (row >= 0 && row < hCount && col >= 0 && col < vCount) {
-          const existing = matrix[row][col];
-          matrix[row][col] = existing ? existing + ' ' + b.text : b.text;
+          // NO concatenar: elegir el más largo por celda
+          const cur = matrix[row][col];
+          if (!cur || b.text.length > cur.length) {
+            matrix[row][col] = b.text.trim();
+          }
         }
       }
       matrices.push(matrix);
     }
 
-    // 2) Combinar las 3 matrices celda por celda
+    // Combinar: para cada celda, elegir el texto más largo de las 3 rotaciones
     const finalMatrix = [];
     for (let r = 0; r < hCount; r++) {
       const row = [];
       for (let c = 0; c < vCount; c++) {
         const texts = matrices.map(m => m[r][c]).filter(t => t && t.trim());
-        row.push(this.getBestText(texts));
+        let best = '';
+        for (const t of texts) if (t.length > best.length) best = t;
+        row.push(best);
       }
       finalMatrix.push(row);
     }
@@ -71,17 +82,28 @@ class MlkitOcr {
     return { matrix: finalMatrix, hCount, vCount, time };
   }
 
-  // Elige el texto más completo/largo (corrige símbolos raros por letras)
-  getBestText(texts) {
-    if (!texts.length) return '';
-    if (texts.length === 1) return texts[0];
-    const unique = [...new Set(texts)];
-    if (unique.length === 1) return unique[0];
-    let best = unique[0];
-    for (let i = 1; i < unique.length; i++) {
-      if (unique[i].length > best.length) best = unique[i];
+  // Transforma un bounding box del sistema rotado al original (rotación inversa)
+  inverseRotateBox(box, angle, W, H) {
+    if (angle === 0) return box;
+    const cx = W / 2, cy = H / 2;
+    const rad = -angle * Math.PI / 180; // rotación inversa
+    const cos = Math.cos(rad), sin = Math.sin(rad);
+    const corners = [
+      [box.left, box.top],
+      [box.right, box.top],
+      [box.right, box.bottom],
+      [box.left, box.bottom]
+    ];
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const [x, y] of corners) {
+      const nx = cx + (x - cx) * cos - (y - cy) * sin;
+      const ny = cy + (x - cx) * sin + (y - cy) * cos;
+      if (nx < minX) minX = nx;
+      if (ny < minY) minY = ny;
+      if (nx > maxX) maxX = nx;
+      if (ny > maxY) maxY = ny;
     }
-    return best;
+    return { left: minX, top: minY, right: maxX, bottom: maxY };
   }
 
   async recognizeFullImage(imageData) {
