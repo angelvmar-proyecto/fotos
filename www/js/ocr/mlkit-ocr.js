@@ -54,7 +54,6 @@ class MlkitOcr {
         for (let i = 0; i < vLines.length; i++) if (cx > vLines[i]) col = i + 1;
 
         if (row >= 0 && row < hCount && col >= 0 && col < vCount) {
-          // NO concatenar: elegir el más largo por celda
           const cur = matrix[row][col];
           if (!cur || b.text.length > cur.length) {
             matrix[row][col] = b.text.trim();
@@ -82,11 +81,12 @@ class MlkitOcr {
     return { matrix: finalMatrix, hCount, vCount, time };
   }
 
-  // Transforma un bounding box del sistema rotado al original (rotación inversa)
+  // Transforma un bounding box del sistema rotado al original
+  // FIX: cambiar el signo del ángulo porque canvas usa Y hacia abajo
   inverseRotateBox(box, angle, W, H) {
     if (angle === 0) return box;
     const cx = W / 2, cy = H / 2;
-    const rad = -angle * Math.PI / 180; // rotación inversa
+    const rad = angle * Math.PI / 180; // FIX: sin el negativo
     const cos = Math.cos(rad), sin = Math.sin(rad);
     const corners = [
       [box.left, box.top],
