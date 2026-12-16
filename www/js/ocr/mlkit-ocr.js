@@ -6,7 +6,7 @@ class MlkitOcr {
   }
 
   async process(imageData, grid) {
-    logger.info('=== INICIO OCR ML KIT (sin rotación, por líneas) ===');
+    logger.info('=== INICIO OCR ML KIT (por palabras/elements) ===');
     if (!this.TextRecognition) {
       logger.error('❌ ML Kit TextRecognition no disponible');
       return null;
@@ -21,7 +21,6 @@ class MlkitOcr {
     const H = imageData.height;
     logger.info('Matriz: ' + hCount + 'x' + vCount + ' Imagen: ' + W + 'x' + H);
 
-    // Inicializar matriz vacía
     const matrix = [];
     for (let r = 0; r < hCount; r++) {
       const row = [];
@@ -29,50 +28,49 @@ class MlkitOcr {
       matrix.push(row);
     }
 
-    // Una sola pasada sin rotación
     logger.info('Procesando imagen...');
     const blocks = await this.recognizeFullImage(imageData);
     logger.info('  -> ' + blocks.length + ' bloques');
 
-    // Usar LÍNEAS en vez de bloques (cada línea tiene su propio bbox)
-    let totalLines = 0;
+    let totalElements = 0;
     for (const block of blocks) {
       if (!block.lines) continue;
       for (const line of block.lines) {
-        if (!line.boundingBox || !(line.text || '').trim()) continue;
-        totalLines++;
+        if (!line.elements) continue;
+        for (const elem of line.elements) {
+          if (!elem.boundingBox || !(elem.text || '').trim()) continue;
+          totalElements++;
 
-        const bbox = line.boundingBox;
-        // Centroide de la línea
-        const cx = bbox.left + (bbox.right - bbox.left) / 2;
-        const cy = bbox.top + (bbox.bottom - bbox.top) / 2;
+          const bbox = elem.boundingBox;
+          const cx = bbox.left + (bbox.right - bbox.left) / 2;
+          const cy = bbox.top + (bbox.bottom - bbox.top) / 2;
 
-        if (cx < 0 || cx >= W || cy < 0 || cy >= H) continue;
+          if (cx < 0 || cx >= W || cy < 0 || cy >= H) continue;
 
-        // Buscar fila: la línea horizontal más cercana por debajo del centroide
-        let row = 0;
-        for (let i = 0; i < hLines.length; i++) {
-          if (cy > hLines[i]) row = i + 1;
-        }
-        // Buscar columna
-        let col = 0;
-        for (let i = 0; i < vLines.length; i++) {
-          if (cx > vLines[i]) col = i + 1;
-        }
+          // Buscar fila
+          let row = 0;
+          for (let i = 0; i < hLines.length; i++) {
+            if (cy > hLines[i]) row = i + 1;
+          }
+          // Buscar columna
+          let col = 0;
+          for (let i = 0; i < vLines.length; i++) {
+            if (cx > vLines[i]) col = i + 1;
+          }
 
-        if (row >= 0 && row < hCount && col >= 0 && col < vCount) {
-          const cur = matrix[row][col];
-          const txt = line.text.trim();
-          if (!cur) {
-            matrix[row][col] = txt;
-          } else if (txt.length > cur.length) {
-            // Si ya hay texto, quedarse con el más largo (mejor lectura)
-            matrix[row][col] = txt;
+          if (row >= 0 && row < hCount && col >= 0 && col < vCount) {
+            const cur = matrix[row][col];
+            const txt = elem.text.trim();
+            if (!cur) {
+              matrix[row][col] = txt;
+            } else {
+              matrix[row][col] = cur + ' ' + txt;
+            }
           }
         }
       }
     }
-    logger.info('  -> ' + totalLines + ' líneas de texto procesadas');
+    logger.info('  -> ' + totalElements + ' palabras procesadas');
 
     const time = Date.now() - t0;
     logger.info('✅ OCR completado en ' + time + 'ms. Matriz: ' + hCount + 'x' + vCount);
