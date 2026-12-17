@@ -6,7 +6,7 @@ class MlkitOcr {
   }
 
   async process(imageData, grid) {
-    logger.info('=== INICIO OCR ML KIT (rotación matemática de píxeles) ===');
+    logger.info('=== INICIO OCR ML KIT (3 rotaciones con binarización) ===');
     if (!this.TextRecognition) {
       logger.error('❌ ML Kit TextRecognition no disponible');
       return null;
@@ -20,7 +20,6 @@ class MlkitOcr {
     const W = imageData.width;
     const H = imageData.height;
     logger.info('Matriz: ' + hCount + 'x' + vCount + ' Imagen: ' + W + 'x' + H);
-    logger.info('Datos imagen original: ' + imageData.data.length + ' píxeles, primer pixel: [' + imageData.data[0] + ',' + imageData.data[1] + ',' + imageData.data[2] + ']');
 
     const matrix = [];
     for (let r = 0; r < hCount; r++) {
@@ -29,26 +28,18 @@ class MlkitOcr {
       matrix.push(row);
     }
 
+    // Binarizar imagen primero
+    logger.info('Binarizando imagen...');
+    const binaryData = this.binarize(imageData);
+    logger.info('Imagen binarizada');
+
     const rotations = [-3, 0, 3];
 
     for (const angle of rotations) {
       logger.info('  Rotación ' + angle + '°...');
       
-      let rotatedData, rotW, rotH;
-      
-      if (angle === 0) {
-        rotatedData = imageData;
-        rotW = W;
-        rotH = H;
-      } else {
-        const result = this.rotateImageData(imageData, angle);
-        rotatedData = result.imageData;
-        rotW = result.width;
-        rotH = result.height;
-      }
-      
-      const blocks = await this.recognizeFullImage(rotatedData);
-      logger.info('    Rotated: ' + rotW + 'x' + rotH + ' (original: ' + W + 'x' + H + ')');
+      const rotated = angle === 0 ? binaryData : this.rotateBinary(binaryData, angle);
+      const blocks = await this.recognizeFullImage(rotated);
       logger.info('    -> ' + blocks.length + ' bloques');
 
       let wordCount = 0;
@@ -61,8 +52,7 @@ class MlkitOcr {
             wordCount++;
 
             const bbox = elem.boundingBox;
-            // Transformar coordenadas del sistema rotado al original
-            const orig = this.inverseRotateCoords(bbox.left, bbox.top, angle, W, H, rotW, rotH);
+            const orig = this.inverseRotateCoords(bbox.left, bbox.top, angle, W, H, rotated.width, rotated.height);
             
             const x = orig.x;
             const y = orig.y;
@@ -98,64 +88,55 @@ class MlkitOcr {
     return { matrix, hCount, vCount, time };
   }
 
-  // Rotación matemática pura de píxeles, sin canvas
-  rotateImageData(imgData, angle) {
+  // Binarización simple: umbral en 128
+  binarize(imgData) {
+    const data = new Uint8ClampedArray(imgData.data);
+    for (let i = 0; i < data.length; i += 4) {
+      const gray = (data[i] + data[i + 1] + data[i + 2]) / 3;
+      const val = gray < 128 ? 0 : 255;
+      data[i] = val;
+      data[i + 1] = val;
+      data[i + 2] = val;
+      data[i + 3] = 255;
+    }
+    return new ImageData(data, imgData.width, imgData.height);
+  }
+
+  // Rotación de imagen binaria usando canvas (optimizado)
+  rotateBinary(imgData, angle) {
     const W = imgData.width;
     const H = imgData.height;
     const rad = angle * Math.PI / 180;
-    const cos = Math.cos(rad);
-    const sin = Math.sin(rad);
-    const absCos = Math.abs(cos);
-    const absSin = Math.abs(sin);
+    const absCos = Math.abs(Math.cos(rad));
+    const absSin = Math.abs(Math.sin(rad));
     
-    // Nuevas dimensiones para contener la imagen rotada
     const newW = Math.ceil(W * absCos + H * absSin);
     const newH = Math.ceil(W * absSin + H * absCos);
     
-    const rotated = new ImageData(newW, newH);
-    const src = imgData.data;
-    const dst = rotated.data;
+    // Crear canvas con fondo blanco
+    const canvas = document.createElement('canvas');
+    canvas.width = newW;
+    canvas.height = newH;
+    const ctx = canvas.getContext('2d');
     
-    const cx = W / 2;
-    const cy = H / 2;
-    const cxNew = newW / 2;
-    const cyNew = newH / 2;
+    // Fondo blanco
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, newW, newH);
     
-    for (let y = 0; y < newH; y++) {
-      for (let x = 0; x < newW; x++) {
-        // Transformar (x, y) del sistema rotado al original
-        const dx = x - cxNew;
-        const dy = y - cyNew;
-        
-        // Rotación inversa (por -angle)
-        const xOrig = dx * cos + dy * sin + cx;
-        const yOrig = -dx * sin + dy * cos + cy;
-        
-        const xOrigInt = Math.floor(xOrig);
-        const yOrigInt = Math.floor(yOrig);
-        
-        if (xOrigInt >= 0 && xOrigInt < W && yOrigInt >= 0 && yOrigInt < H) {
-          const srcIdx = (yOrigInt * W + xOrigInt) * 4;
-          const dstIdx = (y * newW + x) * 4;
-          dst[dstIdx] = src[srcIdx];
-          dst[dstIdx + 1] = src[srcIdx + 1];
-          dst[dstIdx + 2] = src[srcIdx + 2];
-          dst[dstIdx + 3] = src[srcIdx + 3];
-        } else {
-          // Fuera de bounds, poner blanco
-          const dstIdx = (y * newW + x) * 4;
-          dst[dstIdx] = 255;
-          dst[dstIdx + 1] = 255;
-          dst[dstIdx + 2] = 255;
-          dst[dstIdx + 3] = 255;
-        }
-      }
-    }
+    // Dibujar imagen original
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = W;
+    tempCanvas.height = H;
+    tempCanvas.getContext('2d').putImageData(imgData, 0, 0);
     
-    return { imageData: rotated, width: newW, height: newH };
+    // Rotar alrededor del centro
+    ctx.translate(newW / 2, newH / 2);
+    ctx.rotate(rad);
+    ctx.drawImage(tempCanvas, -W / 2, -H / 2);
+    
+    return ctx.getImageData(0, 0, newW, newH);
   }
 
-  // Transformar coordenadas del sistema rotado al original
   inverseRotateCoords(xRot, yRot, angle, W, H, rotW, rotH) {
     if (angle === 0) return { x: xRot, y: yRot };
     
@@ -168,11 +149,9 @@ class MlkitOcr {
     const cxRot = rotW / 2;
     const cyRot = rotH / 2;
     
-    // Traslado al centro del rotado
     const dx = xRot - cxRot;
     const dy = yRot - cyRot;
     
-    // Rotación inversa (por -angle)
     const xOrig = dx * cos + dy * sin + cx;
     const yOrig = -dx * sin + dy * cos + cy;
     
@@ -184,10 +163,10 @@ class MlkitOcr {
     canvas.width = imageData.width;
     canvas.height = imageData.height;
     canvas.getContext('2d').putImageData(imageData, 0, 0);
-    const base64 = canvas.toDataURL('image/png');
+    const base64 = canvas.toDataURL('image/jpeg', 0.95);
     const { Filesystem } = window.Capacitor.Plugins;
-    await Filesystem.writeFile({ path: 'temp_ocr.png', data: base64.split(',')[1], directory: 'CACHE', recursive: true });
-    const uri = await Filesystem.getUri({ path: 'temp_ocr.png', directory: 'CACHE' });
+    await Filesystem.writeFile({ path: 'temp_ocr.jpg', data: base64.split(',')[1], directory: 'CACHE', recursive: true });
+    const uri = await Filesystem.getUri({ path: 'temp_ocr.jpg', directory: 'CACHE' });
     const result = await this.TextRecognition.processImage({ path: uri.uri });
     return result.blocks || [];
   }
