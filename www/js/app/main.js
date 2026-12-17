@@ -1,6 +1,6 @@
 // Variables globales
 var canvasManager, runner, selector, smartAnalyzer, ui, ocrUI;
-var currentImageData = null, currentImageName = "";
+var currentImageData = null, originalImageData = null, currentImageName = "";
 var isRunning = false, cancelRequested = false;
 var algorithmResults = [], algorithmInstances = {}, currentImageProfile = null;
 
@@ -50,6 +50,7 @@ function handleImageLoad(ev) {
       c.height = img.height;
       var ctx = c.getContext('2d');
       ctx.drawImage(img, 0, 0);
+      originalImageData = ctx.getImageData(0, 0, c.width, c.height);
       currentImageData = ctx.getImageData(0, 0, c.width, c.height);
       
       canvasManager.clearLayers();
@@ -142,7 +143,7 @@ async function runAlgorithms() {
         width: currentImageData.width,
         height: currentImageData.height
       };
-      window.lastImageData = currentImageData;
+      window.lastImageData = originalImageData;
       
       logger.info('✅ Rejilla guardada: ' + hLines.length + 'H, ' + vLines.length + 'V');
       ui.setOcrButton(true);
