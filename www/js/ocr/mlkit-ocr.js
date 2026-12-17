@@ -20,6 +20,7 @@ class MlkitOcr {
     const W = imageData.width;
     const H = imageData.height;
     logger.info('Matriz: ' + hCount + 'x' + vCount + ' Imagen: ' + W + 'x' + H);
+    logger.info('Datos imagen original: ' + imageData.data.length + ' píxeles, primer pixel: [' + imageData.data[0] + ',' + imageData.data[1] + ',' + imageData.data[2] + ']');
 
     const matrix = [];
     for (let r = 0; r < hCount; r++) {
@@ -47,6 +48,7 @@ class MlkitOcr {
       }
       
       const blocks = await this.recognizeFullImage(rotatedData);
+      logger.info('    Rotated: ' + rotW + 'x' + rotH + ' (original: ' + W + 'x' + H + ')');
       logger.info('    -> ' + blocks.length + ' bloques');
 
       let wordCount = 0;
