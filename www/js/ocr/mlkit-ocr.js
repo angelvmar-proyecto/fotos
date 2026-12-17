@@ -23,6 +23,7 @@ class MlkitOcr {
 
     const matrix = [];
     let cellCount = 0;
+    let skippedCells = 0;
 
     for (let r = 0; r < hCount; r++) {
       const row = [];
@@ -32,6 +33,7 @@ class MlkitOcr {
         const x1 = c === 0 ? 0 : vLines[c - 1];
         const x2 = c === vCount - 1 ? W : vLines[c];
 
+        if ((y2 - y1) <= 0 || (x2 - x1) <= 0) { row.push(''); skippedCells++; continue; }
         // Recortar celda
         const cellImg = this.cropImage(imageData, x1, y1, x2 - x1, y2 - y1);
         
@@ -47,6 +49,7 @@ class MlkitOcr {
       matrix.push(row);
     }
 
+    if (skippedCells > 0) logger.info('⚠️ Celdas degeneradas omitidas (fila/col de grosor 0): ' + skippedCells);
     const time = Date.now() - t0;
     logger.info('✅ OCR completado en ' + time + 'ms. Matriz: ' + hCount + 'x' + vCount);
     return { matrix, hCount, vCount, time };
