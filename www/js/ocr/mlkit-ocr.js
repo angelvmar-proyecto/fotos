@@ -6,7 +6,7 @@ class MlkitOcr {
   }
 
   async process(imageData, grid) {
-    logger.info('=== INICIO OCR ML KIT (imagen completa, por palabras) ===');
+    logger.info('=== INICIO OCR ML KIT (mapeo directo por coordenadas) ===');
     if (!this.TextRecognition) {
       logger.error('❌ ML Kit TextRecognition no disponible');
       return null;
@@ -17,11 +17,8 @@ class MlkitOcr {
     const vLines = grid.vLines.slice().sort((a,b) => a-b);
     const hCount = hLines.length + 1;
     const vCount = vLines.length + 1;
-    const W = imageData.width;
-    const H = imageData.height;
-    logger.info('Matriz: ' + hCount + 'x' + vCount + ' Imagen: ' + W + 'x' + H);
+    logger.info('Matriz: ' + hCount + 'x' + vCount);
 
-    // Matriz vacía
     const matrix = [];
     for (let r = 0; r < hCount; r++) {
       const row = [];
@@ -29,12 +26,10 @@ class MlkitOcr {
       matrix.push(row);
     }
 
-    // Leer imagen completa UNA VEZ
     logger.info('Procesando imagen completa...');
     const blocks = await this.recognizeFullImage(imageData);
     logger.info('  -> ' + blocks.length + ' bloques');
 
-    // Extraer TODAS las palabras (elements) con sus coordenadas
     let wordCount = 0;
     for (const block of blocks) {
       if (!block.lines) continue;
@@ -45,28 +40,25 @@ class MlkitOcr {
           wordCount++;
 
           const bbox = elem.boundingBox;
-          // Centroide de la palabra
-          const cx = bbox.left + (bbox.right - bbox.left) / 2;
-          const cy = bbox.top + (bbox.bottom - bbox.top) / 2;
+          // Usar la esquina superior izquierda directamente. Sin centroides.
+          const x = bbox.left;
+          const y = bbox.top;
 
-          // Mapear a celda
+          // Buscar fila (Y)
           let row = 0;
           for (let i = 0; i < hLines.length; i++) {
-            if (cy > hLines[i]) row = i + 1;
+            if (y > hLines[i]) row = i + 1;
           }
+          // Buscar columna (X)
           let col = 0;
           for (let i = 0; i < vLines.length; i++) {
-            if (cx > vLines[i]) col = i + 1;
+            if (x > vLines[i]) col = i + 1;
           }
 
           if (row >= 0 && row < hCount && col >= 0 && col < vCount) {
             const cur = matrix[row][col];
             const txt = elem.text.trim();
-            if (!cur) {
-              matrix[row][col] = txt;
-            } else {
-              matrix[row][col] = cur + ' ' + txt;
-            }
+            matrix[row][col] = cur ? cur + ' ' + txt : txt;
           }
         }
       }
