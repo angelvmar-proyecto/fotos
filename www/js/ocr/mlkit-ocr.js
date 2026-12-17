@@ -39,6 +39,16 @@ class MlkitOcr {
       logger.info('  Rotación ' + angle + '°...');
       
       const rotated = angle === 0 ? binaryData : this.rotateBinary(binaryData, angle);
+      logger.info('    Imagen rotada: ' + rotated.width + 'x' + rotated.height + ', píxeles: ' + rotated.data.length);
+      // Verificar que no esté toda en blanco
+      let nonWhitePixels = 0;
+      for (let i = 0; i < rotated.data.length; i += 4) {
+        if (rotated.data[i] < 255 || rotated.data[i+1] < 255 || rotated.data[i+2] < 255) {
+          nonWhitePixels++;
+          if (nonWhitePixels >= 100) break;
+        }
+      }
+      logger.info('    Píxeles no blancos (muestra): ' + nonWhitePixels);
       const blocks = await this.recognizeFullImage(rotated);
       logger.info('    -> ' + blocks.length + ' bloques');
 
