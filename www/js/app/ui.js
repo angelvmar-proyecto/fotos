@@ -3,7 +3,7 @@ class AppUI {
   constructor() {
     this.imageInput = document.getElementById('imageInput');
     this.runButton = document.getElementById('runButton');
-    this.ocrButton = document.getElementById('ocrButton');
+    this.ocrButton = document.getElementById('ocrButton2') || document.getElementById('ocrButton');
     this.imgInfo = document.getElementById('imgInfo');
     this.statusIndicator = document.getElementById('statusIndicator');
     this.diagnosisBox = document.getElementById('diagnosisBox');
