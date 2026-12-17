@@ -6,7 +6,7 @@ class MlkitOcr {
   }
 
   async process(imageData, grid) {
-    logger.info('=== INICIO OCR ML KIT (3 rotaciones con binarización) ===');
+    logger.info('=== INICIO OCR ML KIT (3 rotaciones, imagen original) ===');
     if (!this.TextRecognition) {
       logger.error('❌ ML Kit TextRecognition no disponible');
       return null;
@@ -28,27 +28,12 @@ class MlkitOcr {
       matrix.push(row);
     }
 
-    // Binarizar imagen primero
-    logger.info('Binarizando imagen...');
-    const binaryData = this.binarize(imageData);
-    logger.info('Imagen binarizada');
-
     const rotations = [-3, 0, 3];
 
     for (const angle of rotations) {
       logger.info('  Rotación ' + angle + '°...');
       
-      const rotated = angle === 0 ? binaryData : this.rotateBinary(binaryData, angle);
-      logger.info('    Imagen rotada: ' + rotated.width + 'x' + rotated.height + ', píxeles: ' + rotated.data.length);
-      // Verificar que no esté toda en blanco
-      let nonWhitePixels = 0;
-      for (let i = 0; i < rotated.data.length; i += 4) {
-        if (rotated.data[i] < 255 || rotated.data[i+1] < 255 || rotated.data[i+2] < 255) {
-          nonWhitePixels++;
-          if (nonWhitePixels >= 100) break;
-        }
-      }
-      logger.info('    Píxeles no blancos (muestra): ' + nonWhitePixels);
+      const rotated = angle === 0 ? imageData : this.rotateImage(imageData, angle);
       const blocks = await this.recognizeFullImage(rotated);
       logger.info('    -> ' + blocks.length + ' bloques');
 
@@ -98,22 +83,8 @@ class MlkitOcr {
     return { matrix, hCount, vCount, time };
   }
 
-  // Binarización simple: umbral en 128
-  binarize(imgData) {
-    const data = new Uint8ClampedArray(imgData.data);
-    for (let i = 0; i < data.length; i += 4) {
-      const gray = (data[i] + data[i + 1] + data[i + 2]) / 3;
-      const val = gray < 128 ? 0 : 255;
-      data[i] = val;
-      data[i + 1] = val;
-      data[i + 2] = val;
-      data[i + 3] = 255;
-    }
-    return new ImageData(data, imgData.width, imgData.height);
-  }
-
-  // Rotación de imagen binaria usando canvas (optimizado)
-  rotateBinary(imgData, angle) {
+  // Rotación con canvas, fondo blanco, SIN binarización
+  rotateImage(imgData, angle) {
     const W = imgData.width;
     const H = imgData.height;
     const rad = angle * Math.PI / 180;
@@ -123,7 +94,6 @@ class MlkitOcr {
     const newW = Math.ceil(W * absCos + H * absSin);
     const newH = Math.ceil(W * absSin + H * absCos);
     
-    // Crear canvas con fondo blanco
     const canvas = document.createElement('canvas');
     canvas.width = newW;
     canvas.height = newH;
