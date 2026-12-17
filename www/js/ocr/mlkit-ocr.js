@@ -6,7 +6,7 @@ class MlkitOcr {
   }
 
   async process(imageData, grid) {
-    logger.info('=== INICIO OCR ML KIT (por palabras/elements) ===');
+    logger.info('=== INICIO OCR ML KIT (celda por celda) ===');
     if (!this.TextRecognition) {
       logger.error('❌ ML Kit TextRecognition no disponible');
       return null;
@@ -22,72 +22,76 @@ class MlkitOcr {
     logger.info('Matriz: ' + hCount + 'x' + vCount + ' Imagen: ' + W + 'x' + H);
 
     const matrix = [];
+    let cellCount = 0;
+
     for (let r = 0; r < hCount; r++) {
       const row = [];
-      for (let c = 0; c < vCount; c++) row.push('');
-      matrix.push(row);
-    }
+      for (let c = 0; c < vCount; c++) {
+        const y1 = r === 0 ? 0 : hLines[r - 1];
+        const y2 = r === hCount - 1 ? H : hLines[r];
+        const x1 = c === 0 ? 0 : vLines[c - 1];
+        const x2 = c === vCount - 1 ? W : vLines[c];
 
-    logger.info('Procesando imagen...');
-    const blocks = await this.recognizeFullImage(imageData);
-    logger.info('  -> ' + blocks.length + ' bloques');
-
-    let totalElements = 0;
-    for (const block of blocks) {
-      if (!block.lines) continue;
-      for (const line of block.lines) {
-        if (!line.elements) continue;
-        for (const elem of line.elements) {
-          if (!elem.boundingBox || !(elem.text || '').trim()) continue;
-          totalElements++;
-
-          const bbox = elem.boundingBox;
-          const cx = bbox.left + (bbox.right - bbox.left) / 2;
-          const cy = bbox.top + (bbox.bottom - bbox.top) / 2;
-
-          if (cx < 0 || cx >= W || cy < 0 || cy >= H) continue;
-
-          // Buscar fila
-          let row = 0;
-          for (let i = 0; i < hLines.length; i++) {
-            if (cy > hLines[i]) row = i + 1;
-          }
-          // Buscar columna
-          let col = 0;
-          for (let i = 0; i < vLines.length; i++) {
-            if (cx > vLines[i]) col = i + 1;
-          }
-
-          if (row >= 0 && row < hCount && col >= 0 && col < vCount) {
-            const cur = matrix[row][col];
-            const txt = elem.text.trim();
-            if (!cur) {
-              matrix[row][col] = txt;
-            } else {
-              matrix[row][col] = cur + ' ' + txt;
-            }
-          }
+        // Recortar celda
+        const cellImg = this.cropImage(imageData, x1, y1, x2 - x1, y2 - y1);
+        
+        // OCR de la celda
+        const text = await this.recognizeCell(cellImg);
+        row.push(text);
+        cellCount++;
+        
+        if (cellCount % 100 === 0) {
+          logger.info('  Progreso: ' + cellCount + '/' + (hCount * vCount) + ' celdas');
         }
       }
+      matrix.push(row);
     }
-    logger.info('  -> ' + totalElements + ' palabras procesadas');
 
     const time = Date.now() - t0;
     logger.info('✅ OCR completado en ' + time + 'ms. Matriz: ' + hCount + 'x' + vCount);
     return { matrix, hCount, vCount, time };
   }
 
-  async recognizeFullImage(imageData) {
+  cropImage(imgData, x, y, w, h) {
     const canvas = document.createElement('canvas');
-    canvas.width = imageData.width;
-    canvas.height = imageData.height;
-    canvas.getContext('2d').putImageData(imageData, 0, 0);
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    const temp = document.createElement('canvas');
+    temp.width = imgData.width;
+    temp.height = imgData.height;
+    temp.getContext('2d').putImageData(imgData, 0, 0);
+    ctx.drawImage(temp, x, y, w, h, 0, 0, w, h);
+    return ctx.getImageData(0, 0, w, h);
+  }
+
+  async recognizeCell(cellImg) {
+    const canvas = document.createElement('canvas');
+    canvas.width = cellImg.width;
+    canvas.height = cellImg.height;
+    canvas.getContext('2d').putImageData(cellImg, 0, 0);
+    
     const base64 = canvas.toDataURL('image/jpeg', 0.9);
     const { Filesystem } = window.Capacitor.Plugins;
-    await Filesystem.writeFile({ path: 'temp_ocr.jpg', data: base64.split(',')[1], directory: 'CACHE', recursive: true });
-    const uri = await Filesystem.getUri({ path: 'temp_ocr.jpg', directory: 'CACHE' });
+    
+    await Filesystem.writeFile({
+      path: 'temp_cell.jpg',
+      data: base64.split(',')[1],
+      directory: 'CACHE',
+      recursive: true
+    });
+    
+    const uri = await Filesystem.getUri({ path: 'temp_cell.jpg', directory: 'CACHE' });
     const result = await this.TextRecognition.processImage({ path: uri.uri });
-    return result.blocks || [];
+    
+    // Concatenar todo el texto de la celda
+    let text = '';
+    if (result.blocks) {
+      for (const block of result.blocks) {
+        if (block.text) text += block.text + ' ';
+      }
+    }
+    return text.trim();
   }
 }
 window.MlkitOcr = MlkitOcr;
