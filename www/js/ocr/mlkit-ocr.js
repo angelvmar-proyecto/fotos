@@ -29,13 +29,22 @@ class MlkitOcr {
     }
 
     const rotations = [-3, 0, 3];
-    const cx = W / 2, cy = H / 2;
 
     for (const angle of rotations) {
       logger.info('  Rotación ' + angle + '°...');
       
-      const rotated = angle === 0 ? imageData : this.rotateImage(imageData, angle);
-      const blocks = await this.recognizeFullImage(rotated);
+      let rotatedData, offsetX = 0, offsetY = 0;
+      
+      if (angle === 0) {
+        rotatedData = imageData;
+      } else {
+        const result = this.rotateImage(imageData, angle);
+        rotatedData = result.imageData;
+        offsetX = result.offsetX;
+        offsetY = result.offsetY;
+      }
+      
+      const blocks = await this.recognizeFullImage(rotatedData);
       logger.info('    -> ' + blocks.length + ' bloques');
 
       let wordCount = 0;
@@ -48,7 +57,15 @@ class MlkitOcr {
             wordCount++;
 
             const bbox = elem.boundingBox;
-            const orig = this.inverseRotate(bbox, angle, cx, cy);
+            // Ajustar coordenadas al sistema original (restar offset del canvas más grande)
+            const adjustedBbox = {
+              left: bbox.left - offsetX,
+              top: bbox.top - offsetY,
+              right: bbox.right - offsetX,
+              bottom: bbox.bottom - offsetY
+            };
+            
+            const orig = this.inverseRotate(adjustedBbox, angle, W / 2, H / 2);
             
             const x = orig.left;
             const y = orig.top;
@@ -110,18 +127,40 @@ class MlkitOcr {
   }
 
   rotateImage(imgData, angle) {
+    const W = imgData.width;
+    const H = imgData.height;
+    const rad = angle * Math.PI / 180;
+    const cos = Math.abs(Math.cos(rad));
+    const sin = Math.abs(Math.sin(rad));
+    
+    // Tamaño del canvas necesario para contener la imagen rotada completa
+    const newW = Math.ceil(W * cos + H * sin);
+    const newH = Math.ceil(W * sin + H * cos);
+    
     const canvas = document.createElement('canvas');
-    canvas.width = imgData.width;
-    canvas.height = imgData.height;
+    canvas.width = newW;
+    canvas.height = newH;
     const ctx = canvas.getContext('2d');
+    
     const temp = document.createElement('canvas');
-    temp.width = imgData.width;
-    temp.height = imgData.height;
+    temp.width = W;
+    temp.height = H;
     temp.getContext('2d').putImageData(imgData, 0, 0);
-    ctx.translate(canvas.width / 2, canvas.height / 2);
-    ctx.rotate(angle * Math.PI / 180);
-    ctx.drawImage(temp, -canvas.width / 2, -canvas.height / 2);
-    return ctx.getImageData(0, 0, canvas.width, canvas.height);
+    
+    // Centrar la imagen rotada en el canvas más grande
+    ctx.translate(newW / 2, newH / 2);
+    ctx.rotate(rad);
+    ctx.drawImage(temp, -W / 2, -H / 2);
+    
+    // Offset para ajustar coordenadas de vuelta al sistema original
+    const offsetX = (newW - W) / 2;
+    const offsetY = (newH - H) / 2;
+    
+    return {
+      imageData: ctx.getImageData(0, 0, newW, newH),
+      offsetX: offsetX,
+      offsetY: offsetY
+    };
   }
 
   async recognizeFullImage(imageData) {
