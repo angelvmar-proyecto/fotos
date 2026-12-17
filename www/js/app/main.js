@@ -127,6 +127,15 @@ async function runAlgorithms() {
       var hLines = best.lines.filter(function(l) { return l.angle === 0; }).map(function(l) { return l.y1; });
       var vLines = best.lines.filter(function(l) { return l.angle === 90; }).map(function(l) { return l.x1; });
       
+      
+      // Log de líneas duplicadas
+      var hDupes = 0, vDupes = 0;
+      for (var i = 1; i < hLines.length; i++) if (hLines[i] === hLines[i-1]) hDupes++;
+      for (var i = 1; i < vLines.length; i++) if (vLines[i] === vLines[i-1]) vDupes++;
+      if (hDupes > 0 || vDupes > 0) {
+        logger.info('⚠️ Líneas duplicadas: H=' + hDupes + ' V=' + vDupes);
+      }
+
       window.lastGrid = {
         hLines: hLines,
         vLines: vLines,
