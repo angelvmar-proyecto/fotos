@@ -184,7 +184,7 @@ async function runOcr() {
     if (result) {
       window.lastOcrResult = result;
       ocrUI.showPanel(); showTab('ocr');
-      ocrUI.buildMatrix(result.matrix);
+      ocrUI.buildMatrix(result.matrix, window.lastGrid);
       
       // No exporta solo: el usuario toca "Descargar Excel" cuando quiera
     } else {
