@@ -6,7 +6,7 @@ class MlkitOcr {
   }
 
   async process(imageData, grid) {
-    logger.info('=== INICIO OCR ML KIT (mapeo directo por coordenadas) ===');
+    logger.info('=== INICIO OCR ML KIT (3 rotaciones, mejor palabra por celda) ===');
     if (!this.TextRecognition) {
       logger.error('❌ ML Kit TextRecognition no disponible');
       return null;
@@ -17,7 +17,9 @@ class MlkitOcr {
     const vLines = grid.vLines.slice().sort((a,b) => a-b);
     const hCount = hLines.length + 1;
     const vCount = vLines.length + 1;
-    logger.info('Matriz: ' + hCount + 'x' + vCount);
+    const W = imageData.width;
+    const H = imageData.height;
+    logger.info('Matriz: ' + hCount + 'x' + vCount + ' Imagen: ' + W + 'x' + H);
 
     const matrix = [];
     for (let r = 0; r < hCount; r++) {
@@ -26,48 +28,100 @@ class MlkitOcr {
       matrix.push(row);
     }
 
-    logger.info('Procesando imagen completa...');
-    const blocks = await this.recognizeFullImage(imageData);
-    logger.info('  -> ' + blocks.length + ' bloques');
+    const rotations = [-3, 0, 3];
+    const cx = W / 2, cy = H / 2;
 
-    let wordCount = 0;
-    for (const block of blocks) {
-      if (!block.lines) continue;
-      for (const line of block.lines) {
-        if (!line.elements) continue;
-        for (const elem of line.elements) {
-          if (!elem.boundingBox || !(elem.text || '').trim()) continue;
-          wordCount++;
+    for (const angle of rotations) {
+      logger.info('  Rotación ' + angle + '°...');
+      
+      const rotated = angle === 0 ? imageData : this.rotateImage(imageData, angle);
+      const blocks = await this.recognizeFullImage(rotated);
+      logger.info('    -> ' + blocks.length + ' bloques');
 
-          const bbox = elem.boundingBox;
-          // Usar la esquina superior izquierda directamente. Sin centroides.
-          const x = bbox.left;
-          const y = bbox.top;
+      let wordCount = 0;
+      for (const block of blocks) {
+        if (!block.lines) continue;
+        for (const line of block.lines) {
+          if (!line.elements) continue;
+          for (const elem of line.elements) {
+            if (!elem.boundingBox || !(elem.text || '').trim()) continue;
+            wordCount++;
 
-          // Buscar fila (Y)
-          let row = 0;
-          for (let i = 0; i < hLines.length; i++) {
-            if (y > hLines[i]) row = i + 1;
-          }
-          // Buscar columna (X)
-          let col = 0;
-          for (let i = 0; i < vLines.length; i++) {
-            if (x > vLines[i]) col = i + 1;
-          }
+            const bbox = elem.boundingBox;
+            const orig = this.inverseRotate(bbox, angle, cx, cy);
+            
+            const x = orig.left;
+            const y = orig.top;
 
-          if (row >= 0 && row < hCount && col >= 0 && col < vCount) {
-            const cur = matrix[row][col];
-            const txt = elem.text.trim();
-            matrix[row][col] = cur ? cur + ' ' + txt : txt;
+            let row = 0;
+            for (let i = 0; i < hLines.length; i++) {
+              if (y > hLines[i]) row = i + 1;
+            }
+            let col = 0;
+            for (let i = 0; i < vLines.length; i++) {
+              if (x > vLines[i]) col = i + 1;
+            }
+
+            if (row >= 0 && row < hCount && col >= 0 && col < vCount) {
+              const cur = matrix[row][col];
+              const txt = elem.text.trim();
+              if (!cur || txt.length > cur.length) {
+                matrix[row][col] = txt;
+              } else if (cur && txt.length > 0) {
+                if (!cur.includes(txt) && txt.length > 2) {
+                  matrix[row][col] = cur + ' ' + txt;
+                }
+              }
+            }
           }
         }
       }
+      logger.info('    -> ' + wordCount + ' palabras');
     }
-    logger.info('  -> ' + wordCount + ' palabras mapeadas');
 
     const time = Date.now() - t0;
     logger.info('✅ OCR completado en ' + time + 'ms. Matriz: ' + hCount + 'x' + vCount);
     return { matrix, hCount, vCount, time };
+  }
+
+  inverseRotate(box, angle, cx, cy) {
+    if (angle === 0) return box;
+    const rad = -angle * Math.PI / 180;
+    const cos = Math.cos(rad), sin = Math.sin(rad);
+    
+    const corners = [
+      [box.left, box.top],
+      [box.right, box.top],
+      [box.right, box.bottom],
+      [box.left, box.bottom]
+    ];
+    
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const [x, y] of corners) {
+      const nx = cx + (x - cx) * cos - (y - cy) * sin;
+      const ny = cy + (x - cx) * sin + (y - cy) * cos;
+      if (nx < minX) minX = nx;
+      if (ny < minY) minY = ny;
+      if (nx > maxX) maxX = nx;
+      if (ny > maxY) maxY = ny;
+    }
+    
+    return { left: minX, top: minY, right: maxX, bottom: maxY };
+  }
+
+  rotateImage(imgData, angle) {
+    const canvas = document.createElement('canvas');
+    canvas.width = imgData.width;
+    canvas.height = imgData.height;
+    const ctx = canvas.getContext('2d');
+    const temp = document.createElement('canvas');
+    temp.width = imgData.width;
+    temp.height = imgData.height;
+    temp.getContext('2d').putImageData(imgData, 0, 0);
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate(angle * Math.PI / 180);
+    ctx.drawImage(temp, -canvas.width / 2, -canvas.height / 2);
+    return ctx.getImageData(0, 0, canvas.width, canvas.height);
   }
 
   async recognizeFullImage(imageData) {
