@@ -6,52 +6,25 @@ class MlkitOcr {
   }
 
   async process(imageData, grid) {
-    logger.info('=== INICIO OCR ML KIT (auto-orientación + ajuste fino) ===');
+    logger.info('=== INICIO OCR ML KIT (3 rotaciones + ecualización) ===');
     if (!this.TextRecognition) {
       logger.error('❌ ML Kit TextRecognition no disponible');
       return null;
     }
 
     const t0 = Date.now();
-    const W = imageData.width;
-    const H = imageData.height;
-    logger.info('Imagen: ' + W + 'x' + H);
-
-    // PASO 1: Detectar orientación base (0, 90, 180, 270)
-    const baseAngles = [0, 90, 180, 270];
-    let bestBase = 0, bestCount = 0;
-    for (const angle of baseAngles) {
-      const rotated = angle === 0 ? imageData : this.rotateImage(imageData, angle);
-      const blocks = await this.recognizeFullImage(rotated);
-      logger.info('  Base ' + angle + '°: ' + blocks.length + ' bloques');
-      if (blocks.length > bestCount) {
-        bestCount = blocks.length;
-        bestBase = angle;
-      }
-      if (bestCount > 80) break;
-    }
-    logger.info('  ✅ Base: ' + bestBase + '° (' + bestCount + ' bloques)');
-
-    // PASO 2: Ajustar rejilla según la orientación base
-    const origH = grid.hLines.slice().sort((a,b) => a-b);
-    const origV = grid.vLines.slice().sort((a,b) => a-b);
-    let hLines, vLines;
-    if (bestBase === 0) {
-      hLines = origH; vLines = origV;
-    } else if (bestBase === 180) {
-      hLines = origH.map(y => H - y).sort((a,b) => a-b);
-      vLines = origV.map(x => W - x).sort((a,b) => a-b);
-    } else if (bestBase === 90) {
-      hLines = origV.slice();
-      vLines = origH.map(y => H - y).sort((a,b) => a-b);
-    } else { // 270
-      hLines = origV.map(x => W - x).sort((a,b) => a-b);
-      vLines = origH.slice();
-    }
-
+    const hLines = grid.hLines.slice().sort((a,b) => a-b);
+    const vLines = grid.vLines.slice().sort((a,b) => a-b);
     const hCount = hLines.length + 1;
     const vCount = vLines.length + 1;
-    logger.info('  Matriz: ' + hCount + 'x' + vCount);
+    const W = imageData.width;
+    const H = imageData.height;
+    logger.info('Matriz: ' + hCount + 'x' + vCount + ' Imagen: ' + W + 'x' + H);
+
+    // Ecualización de histograma para mejorar contraste
+    logger.info('Aplicando ecualización de histograma...');
+    const enhanced = this.equalizeHistogram(imageData);
+    logger.info('Imagen ecualizada');
 
     const matrix = [];
     for (let r = 0; r < hCount; r++) {
@@ -60,13 +33,12 @@ class MlkitOcr {
       matrix.push(row);
     }
 
-    // PASO 3: Ajuste fino ±3° sobre la orientación base
-    const fineAngles = [bestBase - 3, bestBase, bestBase + 3];
+    const rotations = [-3, 0, 3];
 
-    for (const angle of fineAngles) {
-      logger.info('  Fina ' + angle + '°...');
+    for (const angle of rotations) {
+      logger.info('  Rotación ' + angle + '°...');
       
-      const rotated = angle === 0 ? imageData : this.rotateImage(imageData, angle);
+      const rotated = angle === 0 ? enhanced : this.rotateImage(enhanced, angle);
       const blocks = await this.recognizeFullImage(rotated);
       logger.info('    -> ' + blocks.length + ' bloques');
 
@@ -114,6 +86,46 @@ class MlkitOcr {
     const time = Date.now() - t0;
     logger.info('✅ OCR completado en ' + time + 'ms. Matriz: ' + hCount + 'x' + vCount);
     return { matrix, hCount, vCount, time };
+  }
+
+  // Ecualización de histograma: mejora contraste sin destruir legibilidad
+  equalizeHistogram(imgData) {
+    const data = imgData.data;
+    const histogram = new Array(256).fill(0);
+    
+    // Calcular histograma de luminancia
+    for (let i = 0; i < data.length; i += 4) {
+      const gray = Math.round(0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2]);
+      histogram[gray]++;
+    }
+    
+    // Calcular CDF (función de distribución acumulativa)
+    const cdf = new Array(256).fill(0);
+    cdf[0] = histogram[0];
+    for (let i = 1; i < 256; i++) {
+      cdf[i] = cdf[i-1] + histogram[i];
+    }
+    
+    // Normalizar CDF
+    const totalPixels = imgData.width * imgData.height;
+    const cdfMin = cdf.find(v => v > 0);
+    const lookup = new Array(256);
+    for (let i = 0; i < 256; i++) {
+      lookup[i] = Math.round(((cdf[i] - cdfMin) / (totalPixels - cdfMin)) * 255);
+    }
+    
+    // Aplicar transformación
+    const enhanced = new Uint8ClampedArray(data);
+    for (let i = 0; i < enhanced.length; i += 4) {
+      const gray = Math.round(0.299 * enhanced[i] + 0.587 * enhanced[i+1] + 0.114 * enhanced[i+2]);
+      const newGray = lookup[gray];
+      enhanced[i] = newGray;
+      enhanced[i+1] = newGray;
+      enhanced[i+2] = newGray;
+      enhanced[i+3] = 255;
+    }
+    
+    return new ImageData(enhanced, imgData.width, imgData.height);
   }
 
   rotateImage(imgData, angle) {
