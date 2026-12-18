@@ -6,7 +6,7 @@ class MlkitOcr {
   }
 
   async process(imageData, grid) {
-    logger.info('=== INICIO OCR ML KIT (3 rotaciones + ecualización adaptativa) ===');
+    logger.info('=== INICIO OCR ML KIT (3 rotaciones + upscaling adaptativo) ===');
     if (!this.TextRecognition) {
       logger.error('❌ ML Kit TextRecognition no disponible');
       return null;
@@ -21,17 +21,23 @@ class MlkitOcr {
     const H = imageData.height;
     logger.info('Matriz: ' + hCount + 'x' + vCount + ' Imagen: ' + W + 'x' + H);
 
-    // Ecualización adaptativa: solo si el contraste es bajo
-    const contrast = this.calculateContrast(imageData);
-    logger.info('Contraste (desv. estándar): ' + contrast.toFixed(2));
+    // Calcular densidad de filas
+    const density = hCount / H;
+    logger.info('Densidad: ' + density.toFixed(4) + ' filas/px');
     
+    // Si la densidad es alta, escalar 2x
+    const scale = density > 0.04 ? 2 : 1;
     let processedData = imageData;
-    if (contrast < 40) {
-      logger.info('Contraste bajo detectado, aplicando ecualización...');
-      processedData = this.equalizeHistogram(imageData);
-      logger.info('Imagen ecualizada');
+    let procW = W, procH = H;
+    
+    if (scale > 1) {
+      logger.info('Densidad alta detectada, aplicando upscaling 2x...');
+      processedData = this.upscale(imageData, scale);
+      procW = W * scale;
+      procH = H * scale;
+      logger.info('Imagen escalada: ' + procW + 'x' + procH);
     } else {
-      logger.info('Contraste adecuado, usando imagen original');
+      logger.info('Densidad adecuada, usando imagen original');
     }
 
     const matrix = [];
@@ -60,7 +66,8 @@ class MlkitOcr {
             wordCount++;
 
             const bbox = elem.boundingBox;
-            const orig = this.inverseRotateCoords(bbox.left, bbox.top, angle, W, H, rotated.width, rotated.height);
+            // Ajustar coordenadas al sistema original (dividir por scale)
+            const orig = this.inverseRotateCoords(bbox.left / scale, bbox.top / scale, angle, W, H, rotated.width / scale, rotated.height / scale);
             
             const x = orig.x;
             const y = orig.y;
@@ -96,72 +103,23 @@ class MlkitOcr {
     return { matrix, hCount, vCount, time };
   }
 
-  // Calcular desviación estándar del histograma (medida de contraste)
-  calculateContrast(imgData) {
-    const data = imgData.data;
-    const histogram = new Array(256).fill(0);
+  // Upscaling simple con canvas (interpolación bilineal nativa)
+  upscale(imgData, scale) {
+    const canvas = document.createElement('canvas');
+    canvas.width = imgData.width * scale;
+    canvas.height = imgData.height * scale;
+    const ctx = canvas.getContext('2d');
     
-    for (let i = 0; i < data.length; i += 4) {
-      const gray = Math.round(0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2]);
-      histogram[gray]++;
-    }
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = imgData.width;
+    tempCanvas.height = imgData.height;
+    tempCanvas.getContext('2d').putImageData(imgData, 0, 0);
     
-    const totalPixels = imgData.width * imgData.height;
-    let mean = 0;
-    for (let i = 0; i < 256; i++) {
-      mean += i * histogram[i];
-    }
-    mean /= totalPixels;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(tempCanvas, 0, 0, canvas.width, canvas.height);
     
-    let variance = 0;
-    for (let i = 0; i < 256; i++) {
-      variance += histogram[i] * Math.pow(i - mean, 2);
-    }
-    variance /= totalPixels;
-    
-    return Math.sqrt(variance);
-  }
-
-  // Ecualización de histograma: mejora contraste manteniendo color
-  equalizeHistogram(imgData) {
-    const data = imgData.data;
-    const histogram = new Array(256).fill(0);
-    
-    // Calcular histograma de luminancia
-    for (let i = 0; i < data.length; i += 4) {
-      const gray = Math.round(0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2]);
-      histogram[gray]++;
-    }
-    
-    // Calcular CDF
-    const cdf = new Array(256).fill(0);
-    cdf[0] = histogram[0];
-    for (let i = 1; i < 256; i++) {
-      cdf[i] = cdf[i-1] + histogram[i];
-    }
-    
-    // Normalizar CDF
-    const totalPixels = imgData.width * imgData.height;
-    const cdfMin = cdf.find(v => v > 0);
-    const lookup = new Array(256);
-    for (let i = 0; i < 256; i++) {
-      lookup[i] = Math.round(((cdf[i] - cdfMin) / (totalPixels - cdfMin)) * 255);
-    }
-    
-    // Aplicar transformación manteniendo proporción de colores
-    const enhanced = new Uint8ClampedArray(data);
-    for (let i = 0; i < enhanced.length; i += 4) {
-      const gray = Math.round(0.299 * enhanced[i] + 0.587 * enhanced[i+1] + 0.114 * enhanced[i+2]);
-      const newGray = lookup[gray];
-      const ratio = newGray / (gray > 0 ? gray : 1);
-      
-      enhanced[i] = Math.min(255, Math.round(enhanced[i] * ratio));
-      enhanced[i+1] = Math.min(255, Math.round(enhanced[i+1] * ratio));
-      enhanced[i+2] = Math.min(255, Math.round(enhanced[i+2] * ratio));
-      enhanced[i+3] = 255;
-    }
-    
-    return new ImageData(enhanced, imgData.width, imgData.height);
+    return ctx.getImageData(0, 0, canvas.width, canvas.height);
   }
 
   rotateImage(imgData, angle) {
