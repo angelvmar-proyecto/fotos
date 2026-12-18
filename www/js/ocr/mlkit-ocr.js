@@ -6,7 +6,7 @@ class MlkitOcr {
   }
 
   async process(imageData, grid) {
-    logger.info('=== INICIO OCR ML KIT (3 rotaciones + ecualización) ===');
+    logger.info('=== INICIO OCR ML KIT (3 rotaciones + ecualización adaptativa) ===');
     if (!this.TextRecognition) {
       logger.error('❌ ML Kit TextRecognition no disponible');
       return null;
@@ -21,10 +21,18 @@ class MlkitOcr {
     const H = imageData.height;
     logger.info('Matriz: ' + hCount + 'x' + vCount + ' Imagen: ' + W + 'x' + H);
 
-    // Ecualización de histograma para mejorar contraste
-    logger.info('Aplicando ecualización de histograma...');
-    const enhanced = this.equalizeHistogram(imageData);
-    logger.info('Imagen ecualizada');
+    // Ecualización adaptativa: solo si el contraste es bajo
+    const contrast = this.calculateContrast(imageData);
+    logger.info('Contraste (desv. estándar): ' + contrast.toFixed(2));
+    
+    let processedData = imageData;
+    if (contrast < 40) {
+      logger.info('Contraste bajo detectado, aplicando ecualización...');
+      processedData = this.equalizeHistogram(imageData);
+      logger.info('Imagen ecualizada');
+    } else {
+      logger.info('Contraste adecuado, usando imagen original');
+    }
 
     const matrix = [];
     for (let r = 0; r < hCount; r++) {
@@ -38,7 +46,7 @@ class MlkitOcr {
     for (const angle of rotations) {
       logger.info('  Rotación ' + angle + '°...');
       
-      const rotated = angle === 0 ? enhanced : this.rotateImage(enhanced, angle);
+      const rotated = angle === 0 ? processedData : this.rotateImage(processedData, angle);
       const blocks = await this.recognizeFullImage(rotated);
       logger.info('    -> ' + blocks.length + ' bloques');
 
@@ -88,7 +96,33 @@ class MlkitOcr {
     return { matrix, hCount, vCount, time };
   }
 
-  // Ecualización de histograma: mejora contraste sin destruir legibilidad
+  // Calcular desviación estándar del histograma (medida de contraste)
+  calculateContrast(imgData) {
+    const data = imgData.data;
+    const histogram = new Array(256).fill(0);
+    
+    for (let i = 0; i < data.length; i += 4) {
+      const gray = Math.round(0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2]);
+      histogram[gray]++;
+    }
+    
+    const totalPixels = imgData.width * imgData.height;
+    let mean = 0;
+    for (let i = 0; i < 256; i++) {
+      mean += i * histogram[i];
+    }
+    mean /= totalPixels;
+    
+    let variance = 0;
+    for (let i = 0; i < 256; i++) {
+      variance += histogram[i] * Math.pow(i - mean, 2);
+    }
+    variance /= totalPixels;
+    
+    return Math.sqrt(variance);
+  }
+
+  // Ecualización de histograma: mejora contraste manteniendo color
   equalizeHistogram(imgData) {
     const data = imgData.data;
     const histogram = new Array(256).fill(0);
@@ -99,7 +133,7 @@ class MlkitOcr {
       histogram[gray]++;
     }
     
-    // Calcular CDF (función de distribución acumulativa)
+    // Calcular CDF
     const cdf = new Array(256).fill(0);
     cdf[0] = histogram[0];
     for (let i = 1; i < 256; i++) {
@@ -114,14 +148,16 @@ class MlkitOcr {
       lookup[i] = Math.round(((cdf[i] - cdfMin) / (totalPixels - cdfMin)) * 255);
     }
     
-    // Aplicar transformación
+    // Aplicar transformación manteniendo proporción de colores
     const enhanced = new Uint8ClampedArray(data);
     for (let i = 0; i < enhanced.length; i += 4) {
       const gray = Math.round(0.299 * enhanced[i] + 0.587 * enhanced[i+1] + 0.114 * enhanced[i+2]);
       const newGray = lookup[gray];
-      enhanced[i] = newGray;
-      enhanced[i+1] = newGray;
-      enhanced[i+2] = newGray;
+      const ratio = newGray / (gray > 0 ? gray : 1);
+      
+      enhanced[i] = Math.min(255, Math.round(enhanced[i] * ratio));
+      enhanced[i+1] = Math.min(255, Math.round(enhanced[i+1] * ratio));
+      enhanced[i+2] = Math.min(255, Math.round(enhanced[i+2] * ratio));
       enhanced[i+3] = 255;
     }
     
