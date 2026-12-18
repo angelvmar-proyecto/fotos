@@ -123,26 +123,82 @@ async function runAlgorithms() {
       buildCombined(dg);
       updateLayerControls();
       
-            // Guardar rejilla: mejor algoritmo + fusión de V-lines de otros algoritmos
+            // Guardar rejilla: H unión + V con gap-filter (Radar base + relleno solo en gaps anchos)
       var best = dg.ranking[0];
-      var hLines = best.lines.filter(function(l) { return l.angle === 0; }).map(function(l) { return l.y1; });
-      var vLines = best.lines.filter(function(l) { return l.angle === 90; }).map(function(l) { return l.x1; });
-      var vOriginal = vLines.length;
-      algorithmResults.forEach(function(other) {
-        if (!other || other.algorithm === best.algorithm || !other.lines) return;
-        if (other.algorithm === "Combinado") return;
-        other.lines.forEach(function(v) {
-          if (v.angle !== 90) return;
-          var x = v.x1;
-          var dup = vLines.some(function(ex) { return Math.abs(ex - x) < 6; });
-          if (!dup) vLines.push(x);
+
+      // H: unión de todos los algoritmos (dedup 6px)
+      var hLines = [];
+      var orderedForH = [best].concat(algorithmResults.filter(function(r) {
+        return r && r.algorithm !== best.algorithm && r.algorithm !== "Combinado";
+      }));
+      orderedForH.forEach(function(r) {
+        if (!r || !r.lines) return;
+        r.lines.forEach(function(l) {
+          if (l.angle !== 0) return;
+          var y = l.y1;
+          var dup = hLines.some(function(ex) { return Math.abs(ex - y) < 6; });
+          if (!dup) hLines.push(y);
         });
       });
-      if (vLines.length > vOriginal) {
-        logger.info("V-lines fusionadas: " + vOriginal + " -> " + vLines.length + " (desde otros algoritmos)");
+
+      // V: base Radar + relleno de otros solo en gaps anchos
+      var vBase = [];
+      var vOthers = [];
+      algorithmResults.forEach(function(r) {
+        if (!r || !r.lines) return;
+        if (r.algorithm === "Combinado") return;
+        var isBase = (r.algorithm === "Echo Radar");
+        r.lines.forEach(function(l) {
+          if (l.angle !== 90) return;
+          if (isBase) vBase.push(l.x1);
+          else vOthers.push(l.x1);
+        });
+      });
+      if (vBase.length === 0 && best && best.lines) {
+        vBase = best.lines.filter(function(l) { return l.angle === 90; }).map(function(l) { return l.x1; });
       }
+      vBase.sort(function(a, b) { return a - b; });
+      var vLines = [];
+      vBase.forEach(function(x) {
+        if (vLines.length === 0 || x - vLines[vLines.length - 1] > 6) vLines.push(x);
+      });
+
+      // Detectar gaps anchos en la base
+      var wideGaps = [];
+      if (vLines.length >= 3) {
+        var gaps = [];
+        for (var gi = 1; gi < vLines.length; gi++) gaps.push(vLines[gi] - vLines[gi - 1]);
+        var sortedGaps = gaps.slice().sort(function(a, b) { return a - b; });
+        var medianGap = sortedGaps[Math.floor(sortedGaps.length / 2)];
+        var gapThreshold = Math.max(medianGap * 1.5, 60);
+        for (var gi2 = 0; gi2 < vLines.length - 1; gi2++) {
+          var gapSize = vLines[gi2 + 1] - vLines[gi2];
+          if (gapSize > gapThreshold) wideGaps.push({ from: vLines[gi2], to: vLines[gi2 + 1] });
+        }
+      }
+
+      // Agregar de otros solo si caen en gap ancho
+      var addedCount = 0;
+      if (wideGaps.length > 0) {
+        vOthers.sort(function(a, b) { return a - b; });
+        vOthers.forEach(function(x) {
+          var dup = vLines.some(function(ex) { return Math.abs(ex - x) < 6; });
+          if (dup) return;
+          var inWideGap = wideGaps.some(function(g) { return x > g.from && x < g.to; });
+          if (!inWideGap) return;
+          vLines.push(x);
+          addedCount++;
+        });
+      }
+      if (addedCount > 0) {
+        logger.info("V-lines fusionadas: +" + addedCount + " (solo en gaps anchos)");
+      } else if (vOthers.length > 0) {
+        logger.info("V-lines de otros rechazadas (sin gaps anchos que llenar)");
+      }
+
       hLines.sort(function(a, b) { return a - b; });
       vLines.sort(function(a, b) { return a - b; });
+
       // Log de líneas duplicadas
       var hDupes = 0, vDupes = 0;
       for (var i = 1; i < hLines.length; i++) if (hLines[i] === hLines[i-1]) hDupes++;
