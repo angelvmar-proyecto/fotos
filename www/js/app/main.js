@@ -123,12 +123,26 @@ async function runAlgorithms() {
       buildCombined(dg);
       updateLayerControls();
       
-      // Guardar rejilla del mejor algoritmo para OCR
+            // Guardar rejilla: mejor algoritmo + fusión de V-lines de otros algoritmos
       var best = dg.ranking[0];
       var hLines = best.lines.filter(function(l) { return l.angle === 0; }).map(function(l) { return l.y1; });
       var vLines = best.lines.filter(function(l) { return l.angle === 90; }).map(function(l) { return l.x1; });
-      
-      
+      var vOriginal = vLines.length;
+      algorithmResults.forEach(function(other) {
+        if (!other || other.algorithm === best.algorithm || !other.lines) return;
+        if (other.algorithm === "Combinado") return;
+        other.lines.forEach(function(v) {
+          if (v.angle !== 90) return;
+          var x = v.x1;
+          var dup = vLines.some(function(ex) { return Math.abs(ex - x) < 6; });
+          if (!dup) vLines.push(x);
+        });
+      });
+      if (vLines.length > vOriginal) {
+        logger.info("V-lines fusionadas: " + vOriginal + " -> " + vLines.length + " (desde otros algoritmos)");
+      }
+      hLines.sort(function(a, b) { return a - b; });
+      vLines.sort(function(a, b) { return a - b; });
       // Log de líneas duplicadas
       var hDupes = 0, vDupes = 0;
       for (var i = 1; i < hLines.length; i++) if (hLines[i] === hLines[i-1]) hDupes++;
