@@ -21,17 +21,61 @@ class EchoRadar {
     const vCand = [];
     for (let x = 0; x < w; x++) {
       if (colSum[x] < this.seedRatio * h) continue;
-      // Filtro de contraste local: una línea real tiene contraste alto con sus vecinos
       const left = x > 5 ? colSum.slice(x-5, x).reduce((a,b) => a+b, 0) / 5 : colSum[x];
       const right = x < w-5 ? colSum.slice(x+1, x+6).reduce((a,b) => a+b, 0) / 5 : colSum[x];
       const contrast = Math.abs(colSum[x] - (left + right) / 2);
-      if (contrast < 50) continue; // descartar columnas sin contraste (ruido de fondo saturado)
+      if (contrast < 50) continue;
       const m = lineValidator.measure(x, 'v');
       if (lineValidator.passes(m)) vCand.push({ pos: x, m: m });
     }
     logger.info('  Rayos aprobados: H=' + hCand.length + ' V=' + vCand.length);
 
-    const lines = [].concat(this.group(hCand, 'h', w, h), this.group(vCand, 'v', w, h));
+    const hLines = this.group(hCand, 'h', w, h);
+    let vLines = this.group(vCand, 'v', w, h);
+    const vBefore = vLines.length;
+
+    // === GAP DETECTION ===
+    // Si hay huecos anchos entre verticales, buscar sub-líneas con filtros más permisivos
+    if (vLines.length >= 3) {
+      const sorted = vLines.map(l => l.x1).sort((a,b) => a-b);
+      const gaps = [{start: 0, end: sorted[0], size: sorted[0]}];
+      for (let i = 1; i < sorted.length; i++) {
+        gaps.push({start: sorted[i-1], end: sorted[i], size: sorted[i] - sorted[i-1]});
+      }
+      gaps.push({start: sorted[sorted.length-1], end: w, size: w - sorted[sorted.length-1]});
+
+      const sizes = gaps.map(g => g.size).sort((a,b) => a-b);
+      const median = sizes[Math.floor(sizes.length / 2)];
+      const threshold = Math.max(median * 1.5, 60);
+
+      let addedTotal = 0;
+      for (const gap of gaps) {
+        if (gap.size <= threshold) continue;
+        const subCand = [];
+        for (let x = gap.start + 4; x < gap.end - 4; x++) {
+          if (colSum[x] < 0.05 * h) continue;
+          const left = x > 2 ? (colSum[x-2] + colSum[x-1]) / 2 : colSum[x];
+          const right = x < w-2 ? (colSum[x+1] + colSum[x+2]) / 2 : colSum[x];
+          const contrast = Math.abs(colSum[x] - (left + right) / 2);
+          if (contrast < 15) continue;
+          const m = lineValidator.measure(x, 'v');
+          if (lineValidator.passes(m)) subCand.push({pos: x, m: m});
+        }
+        if (subCand.length > 0) {
+          const newV = this.group(subCand, 'v', w, h);
+          if (newV.length > 0) {
+            logger.info('  Gap [' + gap.start + '..' + gap.end + '] (' + gap.size + 'px): +' + newV.length + ' V');
+            vLines = vLines.concat(newV);
+            addedTotal += newV.length;
+          }
+        }
+      }
+      if (addedTotal > 0) {
+        logger.info('  Gap detection: +' + addedTotal + ' V (total ' + vBefore + ' -> ' + vLines.length + ')');
+      }
+    }
+
+    const lines = [].concat(hLines, vLines);
     let thick = 0, medium = 0, thin = 0, cov = 0, rr = 0;
     for (const l of lines) {
       if (l.thickness >= 3) thick++; else if (l.thickness === 2) medium++; else thin++;
